@@ -1,0 +1,4 @@
+services:
+  labnet:
+    ports:
+      - "172.16.101.2:51888:51888/udp"

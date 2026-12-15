@@ -1,0 +1,20 @@
+[Unit]
+Description=IPMI lab guest accelerator client
+After=systemd-udevd.service
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/local/bin/ipmilab-guest serve
+Restart=always
+RestartSec=3
+RuntimeDirectory=ipmilab
+RuntimeDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

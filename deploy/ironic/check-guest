@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Read-only in-guest checks. Run from Spark 0 after install-guest-tools.
+set -euo pipefail
+case "${1:-}" in
+    node-arm-01) cpu=aarch64 ;;
+    node-x86-01) cpu=x86_64 ;;
+    *) echo "Expected node-arm-01 or node-x86-01" >&2; exit 2 ;;
+esac
+docker exec ipmilab-ironic-1 lab-ironic verify "$1"
+"$(dirname "$0")/guest-ssh" "$1" "
+    set -eu
+    test \"\$(hostname)\" = '$1'
+    test \"\$(uname -m)\" = '$cpu'
+    test -d /sys/firmware/efi
+    test -c /dev/ipmi0
+    findmnt -n -o SOURCE,FSTYPE /
+    cloud-init status
+    systemctl is-active ipmilab-guest.service
+    sudo ipmilab-guest kcs
+    sudo timeout 30 ipmitool -I open mc info
+    sudo timeout 30 ipmitool -I open chassis power status | grep -F 'Chassis Power is on'
+    sudo timeout 30 ipmitool -I open fru print | grep -F '$1'
+    sudo timeout 60 ipmitool -I open sdr list
+"

@@ -1,0 +1,2 @@
+# Unified diff context starts with a space, including empty and tab-indented lines.
+lanplus.patch whitespace=-blank-at-eol,-space-before-tab

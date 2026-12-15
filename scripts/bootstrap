@@ -1,0 +1,48 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+cd "$HOME/ipmi-emulator"
+mkdir -p state/{run,control,sensors,vm,bmc,web} secrets/{wg,web,bmc,ironic,worker} logs results config disks images
+case "$1" in
+  0) node="node-arm-01" ;;
+  1) node="node-x86-01" ;;
+  *) exit 2 ;;
+esac
+create_key() {
+    if [[ ! -s $1 ]];then openssl rand -hex "${2:-24}" > "$1"; fi
+}
+create_key secrets/bmc/password 8
+create_key secrets/worker/key
+if [[ $1 = 0 ]]; then
+    mkdir -p state/ironic
+    web_host=$(hostname -f)
+    web_ip=$(sed -n 's/^IPMI_ADDRESS=//p' config/node.env)
+    cp secrets/bmc/password "secrets/ironic/$node"
+    create_key secrets/ironic/ironic
+    for role in admin operator viewer; do create_key "secrets/web/$role" 16; done
+    if [[ ! -f secrets/id_ed25519 ]];then ssh-keygen -t ed25519 -q -N '' -f secrets/id_ed25519; fi
+    if [[ -e secrets/ca.key || -e config/ca.crt || -e secrets/web/tls.crt ]]; then
+        if [[ ! -s secrets/ca.key || ! -s config/ca.crt ]] ||
+           ! cmp -s <(openssl pkey -in secrets/ca.key -pubout) <(openssl x509 -in config/ca.crt -noout -pubkey) ||
+           ! openssl verify -CAfile config/ca.crt config/ca.crt >/dev/null; then
+            echo 'Restore the matching lab CA certificate and key on Spark 0.' >&2
+            exit 1
+        fi
+    fi
+    if [[ ! -s secrets/web/tls.crt || ! -s secrets/web/tls.key ]] ||
+       ! openssl x509 -in secrets/web/tls.crt -noout -checkend 604800 >/dev/null ||
+       ! openssl verify -verify_ip "$web_ip" -CAfile config/ca.crt secrets/web/tls.crt >/dev/null ||
+       ! openssl verify -verify_ip 127.0.0.1 -CAfile config/ca.crt secrets/web/tls.crt >/dev/null ||
+       ! cmp -s <(openssl pkey -in secrets/web/tls.key -pubout) <(openssl x509 -in secrets/web/tls.crt -noout -pubkey); then
+        if [[ ! -s secrets/ca.key ]]; then
+            openssl req -x509 -nodes -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -keyout secrets/ca.key -out config/ca.crt -days 3650 -subj '/CN=IPMI Lab CA' -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign'
+        fi
+        openssl req -new -nodes -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -keyout secrets/web/tls.key -out config/tls.csr -subj "/CN=$web_host"
+        openssl x509 -req -days 365 -in config/tls.csr -CA config/ca.crt -CAkey secrets/ca.key -CAcreateserial -out secrets/web/tls.crt -extfile <(printf "subjectAltName=IP:%s,IP:127.0.0.1,DNS:%s\nextendedKeyUsage=serverAuth\n" "$web_ip" "$web_host")
+    fi
+fi
+docker build -t ipmilab-net:local source/deploy/net > logs/net-build 2>&1 || { tail -20 logs/net-build; exit 1; }
+if [[ ! -s secrets/wg/private ]];then
+    docker run --network none --rm --entrypoint wg ipmilab-net:local genkey > secrets/wg/private
+fi
+docker run --network none --rm -i --entrypoint wg ipmilab-net:local pubkey < secrets/wg/private > secrets/wg/public

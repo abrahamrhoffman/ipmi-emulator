@@ -1,0 +1,183 @@
+--- a/lanserv/lanserv_ipmi.c
++++ b/lanserv/lanserv_ipmi.c
+@@ -689,7 +689,7 @@
+ 	chan = lan->channel.channel_num;
+     if (chan != lan->channel.channel_num) {
+ 	return_err(lan, msg, NULL, IPMI_INVALID_DATA_FIELD_CC);
+-    } else if (priv > lan->channel.privilege_limit) {
++    } else if (!priv || priv > lan->channel.privilege_limit) {
+ 	return_err(lan, msg, NULL, IPMI_INVALID_DATA_FIELD_CC);
+     } else {
+ 	if (! lan->guid)
+@@ -713,7 +713,7 @@
+ 	    data[3] |= 0x20;
+ 	data[4] = 0;
+ 	if (do_rmcpp)
+-	    data[4] |= 0x3; /* Support RMCP and RMCP+ */
++	    data[4] |= 0x2; /* RMCP+ sessions only. */
+ 	data[5] = lan->channel.manufacturer_id & 0xff;
+ 	data[6] = (lan->channel.manufacturer_id >> 8) & 0xff;
+ 	data[7] = (lan->channel.manufacturer_id >> 16) & 0xff;
+@@ -771,29 +771,9 @@
+     }
+ }
+ 
+-static unsigned char cipher_suites[] = {
+-    0xc0, 0x00, 0x00, 0x40, 0x80,
+-    0xc0, 0x01, 0x01, 0x40, 0x80,
+-    0xc0, 0x02, 0x01, 0x41, 0x80,
+-    0xc0, 0x03, 0x01, 0x41, 0x81,
+-    0xc0, 0x04, 0x01, 0x41, 0x82,
+-    0xc0, 0x05, 0x01, 0x41, 0x83,
+-    0xc0, 0x06, 0x02, 0x40, 0x80,
+-    0xc0, 0x07, 0x02, 0x42, 0x80,
+-    0xc0, 0x08, 0x02, 0x42, 0x81,
+-    0xc0, 0x09, 0x02, 0x42, 0x82,
+-    0xc0, 0x0a, 0x02, 0x42, 0x83,
+-    0xc0, 0x0b, 0x02, 0x43, 0x80,
+-    0xc0, 0x0c, 0x02, 0x43, 0x81,
+-    0xc0, 0x0d, 0x02, 0x43, 0x82,
+-    0xc0, 0x0e, 0x02, 0x43, 0x83
+-};
+-
+-static unsigned char cipher_algos[] = {
+-    0x00, 0x01, 0x02,
+-    0x40, 0x41, 0x42, 0x43,
+-    0x80, 0x81, 0x82, 0x83
+-};
++/* Only RMCP+ suite 3: RAKP-HMAC-SHA1, HMAC-SHA1-96, AES-CBC-128. */
++static unsigned char cipher_suites[] = { 0xc0, 3, 1, 0x41, 0x81 };
++static unsigned char cipher_algos[] = { 1, 0x41, 0x81 };
+ 
+ static void
+ handle_get_channel_cipher_suites(lanserv_data_t *lan, msg_t *msg)
+@@ -882,7 +862,7 @@
+ 	break;
+ 
+     case IPMI_GET_SESSION_CHALLENGE_CMD:
+-	handle_get_session_challenge(lan, msg);
++	return_err(lan, msg, NULL, IPMI_INVALID_CMD_CC);
+ 	break;
+ 
+     case IPMI_GET_CHANNEL_CIPHER_SUITES_CMD:
+@@ -1656,7 +1636,7 @@
+ 	break;
+ 
+     case 1:
+-	databyte = 0x1f; /* We support all authentications. */
++	databyte = 0; /* No IPMI 1.5 authentication types. */
+ 	break;
+ 
+     case 2:
+@@ -2597,15 +2577,12 @@
+ 	    && (valid_cipher_suites[i].conf == conf))
+ 	    break;
+     }
+-    if (valid_cipher_suites[i].auth == -1) {
++    if (valid_cipher_suites[i].auth == -1 || auth != 1 || integ != 1 || conf != 1) {
+ 	err = IPMI_RMCPP_NO_CIPHER_SUITE_MATCHES;
+ 	goto out_err;
+     }
+ 
+-    max_priv = lan->lanparm.max_priv_for_cipher_suite[priv >> 1];
+-    if (max_priv & 1)
+-	max_priv >>= 4;
+-    max_priv &= 0xf;
++    max_priv = lan->lanparm.max_priv_for_cipher_suite[2] >> 4;
+     if (priv > max_priv) {
+ 	err = IPMI_RMCPP_UNAUTHORIZED_ROLE_OR_PRIVILEGE;
+ 	goto out_err;
+@@ -3202,7 +3179,9 @@
+ 	lan->sys->log(lan->sys, LAN_ERR, &msg,
+ 		      "LAN msg failure: Invalid authtype: %d", data[4]);
+ 	return;
+-    } else {
++    } else if (msg.authtype == IPMI_AUTHTYPE_NONE && msg.len >= 9 &&
++               ipmi_get_uint32(msg.data + 4) == 0) {
++        /* Retain discovery for LAN+ clients but no legacy sessions. */
+ 	ipmi_handle_rmcp_msg(lan, &msg);
+     }
+ }
+@@ -3326,9 +3305,10 @@
+ 
+     lan->lanparm.num_destinations = 0; /* LAN alerts not supported */
+ 
+-    lan->lanparm.num_cipher_suites = 15;
+-    for (i=0; i<17; i++)
+-	lan->lanparm.cipher_suite_entry[i] = i;
++    lan->lanparm.num_cipher_suites = 1;
++    lan->lanparm.cipher_suite_entry[1] = 3; /* byte zero is reserved */
++    memset(lan->lanparm.max_priv_for_cipher_suite, 0, 9);
++    lan->lanparm.max_priv_for_cipher_suite[2] = IPMI_PRIVILEGE_ADMIN << 4;
+ 
+     lan->channel.get_msg_overhead = 8; /* 7 byte header and a end checksum. */
+     lan->channel.get_msg_header_size = 7;
+--- a/lanserv/config.c
++++ b/lanserv/config.c
+@@ -532,8 +532,8 @@
+ 	unsigned int i;
+ 	char         c[3];
+ 	/* HEX pw */
+-	if (strlen(tok) != 32) {
+-	    *err = "HEX password or username not 32 HEX characters long";
++	if (strlen(tok) != 2 * len) {
++	    *err = "Incorrect hexadecimal field length";
+ 	    return -1;
+ 	}
+ 	c[2] = '\0';
+--- a/lanserv/ipmi_sim.c
++++ b/lanserv/ipmi_sim.c
+@@ -1670,7 +1670,7 @@
+ 	exit(1);
+     }
+ 
+-    read_persist_users(&sysinfo);
++    /* The mounted secret is authoritative on every restart. */
+ 
+     err = sol_init(data.emu);
+     if (err) {
+--- a/lanserv/bmc_transport.c
++++ b/lanserv/bmc_transport.c
+@@ -272,6 +272,24 @@
+ 	databyte = sol->solparm.enabled;
+ 	break;
+ 
++    case 2:
++        databyte = 0xc2; /* Authenticated and encrypted, user privilege. */
++        break;
++
++    case 7:
++        databyte = 1;
++        break;
++
++    case 8: {
++        lanserv_data_t *lan = mc->channels[1]->chan_info;
++        rdata[0] = 0;
++        rdata[1] = 0x11;
++        rdata[2] = lan->port & 0xff;
++        rdata[3] = lan->port >> 8;
++        *rdata_len = 4;
++        return;
++    }
++
+     case 5:
+ 	databyte = sol->solparm.bitrate_nonv;
+ 	break;
+--- a/lanserv/sol.c
++++ b/lanserv/sol.c
+@@ -854,10 +854,11 @@
+ 	return;
+     }
+ 
+-    /*
+-     * FIXME - we are currently ignoring all the payload encryption and
+-     * authentication bits in the message.
+-     */
++    if (msg->len < 3 || (msg->data[2] & 0xc0) != 0xc0) {
++        rdata[0] = IPMI_INVALID_DATA_FIELD_CC;
++        *rdata_len = 1;
++        return;
++    }
+ 
+     instance = msg->data[1] & 0xf;
+     if (instance == 1) {

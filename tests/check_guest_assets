@@ -1,0 +1,20 @@
+#!/bin/bash
+# Run on Spark 0. Check the current config drive's installer and manifests inside
+# each guest without installing anything, changing cloud-init or rebooting.
+set -euo pipefail
+cd "$HOME/ipmi-emulator/source"
+for node in node-arm-01 node-x86-01; do
+    docker exec -i ipmilab-ironic-1 python3 - "$node" <<'PY' | deploy/ironic/guest-ssh "$node" 'python3 -'
+import json
+import runpy
+import sys
+payload = runpy.run_path("/usr/local/bin/lab-ironic")["configdrive"](sys.argv[1])
+user = json.loads(payload["user_data"].splitlines()[1])
+_, script, url, packages = user["runcmd"][-1]
+installer = next(f for f in user["write_files"] if f["path"] == script)
+print("scope = {'__name__':'validation'}")
+print(f"exec({installer['content']!r},scope)")
+print(f"scope['install']({url!r}, {json.loads(packages)!r}, verify_only=True)")
+PY
+    echo "$node verified the guest package downloads"
+done

@@ -1,0 +1,42 @@
+#!/bin/bash
+set -euo pipefail
+case "$INDEX" in
+    0) n=1; peer=2; web='iifname "eth0" ip saddr 192.168.1.0/24 tcp dport 8443 accept'
+       boot='iifname "br-pxe" udp dport {67,69} accept
+             iifname "br-pxe" tcp dport {6385,8081} accept' ;;
+    1) n=2; peer=1; web=; boot= ;;
+    *) exit 2 ;;
+esac
+# Install the access policy before starting listeners. Traffic is never routed
+# between the guest network, the management tunnel and the physical LAN.
+nft -f - <<RULES
+table inet lab {
+ chain input {
+  type filter hook input priority filter; policy drop;
+  iifname "lo" accept
+  ct state established,related accept
+  iifname "eth0" ip saddr 192.168.1.0/24 udp dport $IPMI_PORT accept
+  $web
+  iifname "eth0" ip saddr 172.16.101.$peer udp dport 51888 accept
+  iifname "wg0" ip saddr 10.77.254.$peer accept
+  iifname "br-pxe" ip protocol icmp accept
+  $boot
+ }
+ chain forward {
+  type filter hook forward priority filter; policy drop;
+ }
+}
+RULES
+ip link add wg0 type wireguard
+ip address add 10.77.254.$n/30 dev wg0
+wg set wg0 private-key /wg/private listen-port 51888 peer "$(cat /wg/peer)" allowed-ips 10.77.254.$peer/32 endpoint 172.16.101.$peer:51888 persistent-keepalive 15
+ip link set wg0 mtu 1600 up
+ip link add br-pxe type bridge
+ip address add 10.77.0.$n/24 dev br-pxe
+ip link set br-pxe mtu 1500 up
+ip link add pxe-vx type vxlan id 77 local 10.77.254.$n remote 10.77.254.$peer dstport 4789 dev wg0
+ip link set pxe-vx mtu 1500 master br-pxe up
+ip tuntap add dev tap0 mode tap user 1000
+ip link set tap0 mtu 1500 master br-pxe up
+echo "spark$INDEX isolated PXE and management interfaces ready"
+exec sleep infinity

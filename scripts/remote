@@ -1,0 +1,185 @@
+#!/bin/bash
+# Remote entry point for labctl. All paths are relative to this host's lab.
+set -euo pipefail
+umask 077
+lab="$HOME/ipmi-emulator"
+action=${1:?missing action}
+shift
+fail() { printf '%s\n' "$*" >&2; exit 1; }
+
+if [[ $action == doctor ]]; then
+    host_id=$1 address=$2 port=$3
+    [[ $(id -u) == 1000 && $(uname -m) == aarch64 ]] || fail "Expected ARM64 and UID 1000 on spark$host_id"
+    for exe in docker rsync ssh-keygen openssl curl python3 ip flock; do
+        command -v "$exe" >/dev/null || fail "spark$host_id needs $exe"
+    done
+    version=$(docker version --format '{{.Server.Version}}')
+    compose_version=$(docker compose version --short)
+    [[ -c /dev/net/tun && -c /dev/kvm ]] || fail "Missing tun or KVM on spark$host_id"
+    ips=$(ip -4 -o address show)
+    for ip in "$address" "172.16.101.$((host_id + 1))"; do
+        [[ $ips == *"inet $ip/"* ]] || fail "spark$host_id does not have the configured address $ip"
+    done
+    free=$(df -h "$HOME" | awk 'NR==2 {print $4}')
+    available=$(awk '/^MemAvailable:/ {print int($2/1048576)}' /proc/meminfo)
+    printf 'spark%s  %s UDP %s  Docker %s  Compose %s  %s disk free  %s GiB available  KVM and tun present\n' \
+        "$host_id" "$address" "$port" "$version" "$compose_version" "$free" "$available"
+    exit
+fi
+
+[[ -d "$lab" && ! -L "$lab" ]] || fail "Run ./labctl sync first"
+cd "$lab"
+if [[ $action == configure ]]; then
+    case "$1" in
+        0) file=arm ;;
+        1) file=x86 ;;
+        *) fail "Invalid Spark index" ;;
+    esac
+    mkdir -p config
+    install -m600 "source/config/$file.env" config/node.env
+    exit
+fi
+[[ -f config/node.env ]] || fail "Missing node configuration. Run ./labctl sync"
+# shellcheck disable=SC1091
+source config/node.env
+compose() { source/scripts/compose "$@"; }
+build_image() {
+    local name=$1
+    shift
+    printf 'spark%s building %s\n' "$INDEX" "$name"
+    "$@" > "logs/$name-build" 2>&1 || { tail -n 40 "logs/$name-build" >&2; exit 1; }
+}
+ipmi() {
+    local mode=$1
+    shift
+    local -a flags=()
+    if [[ $mode == noninteractive ]]; then flags=(-T); fi
+    compose exec "${flags[@]}" bmc ipmitool -I lanplus -C 3 -H 127.0.0.1 -p "$IPMI_PORT" \
+        -U operator -f /run/secrets/ipmi_password -- "$@"
+}
+ready() {
+    compose exec -T labnet ping -c 1 -W 2 "10.77.254.$((2 - INDEX))" >/dev/null || return 1
+    compose exec -T labnet ping -I br-pxe -c 1 -W 2 -M 'do' -s 1472 "10.77.0.$((2 - INDEX))" >/dev/null || return 1
+    ipmi noninteractive power status >/dev/null || return 1
+    if [[ $INDEX == 0 ]]; then
+        compose exec -T ironic curl -fsS --max-time 5 http://127.0.0.1:9385/health >/dev/null || return 1
+        curl --noproxy '*' --cacert config/ca.crt -fsS --max-time 5 "https://$IPMI_ADDRESS:8443/health" >/dev/null || return 1
+    fi
+}
+cuda_down() {
+    compose --profile cuda rm -sf cuda
+    # A SIGTERM can leave Python's Unix socket after the process has exited.
+    if [[ -S state/run/cuda.sock && ! -L state/run/cuda.sock ]]; then
+        rm -- state/run/cuda.sock
+    fi
+}
+case "$action" in
+    bootstrap) source/scripts/bootstrap "$INDEX" ;;
+    build)
+        build_image qemu source/deploy/qemu/build "$ARCH"
+        build_image bmc docker build -t ipmilab-bmc:local -f source/deploy/bmc/Dockerfile source
+        build_image accel docker build -t ipmilab-accel:local source/deploy/accelerators
+        if [[ $INDEX == 0 ]]; then
+            build_image ironic docker build -t ipmilab-ironic:local source/deploy/ironic
+            build_image web docker build -t ipmilab-web:local source/deploy/web
+        fi
+        compose config --quiet
+        ;;
+    assets) source/deploy/ironic/prepare-assets ;;
+    up)
+        # Compose 5 compares service:labnet to container:<id> on every up,
+        # unnecessarily recreating the running VMs. Resolve the namespace
+        # after labnet is healthy so the config hash uses its actual ID.
+        compose up -d --wait --wait-timeout 180 labnet
+        net_id=$(compose ps -q labnet)
+        [[ $net_id =~ ^[a-f0-9]{64}$ ]] || fail "Unable to resolve the lab network container"
+        export LABNET_MODE="container:$net_id"
+        compose up -d --wait --wait-timeout 180
+        ;;
+    ready)
+        for _ in {1..60}; do
+            if ready 2>logs/ready; then
+                echo "spark$INDEX ready"
+                exit
+            fi
+            sleep 2
+        done
+        cat logs/ready >&2
+        compose ps >&2
+        fail "spark$INDEX failed a management, IPMI, Ironic or dashboard readiness check"
+        ;;
+    app) compose exec -T web python3 -m lab.cli "$@" ;;
+    ipmi)
+        [[ ${1:-} != -* ]] || fail "Supply an ipmitool command without transport options"
+        ipmi noninteractive "$@"
+        ;;
+    console) ipmi interactive sol activate ;;
+    guest-ssh) exec source/deploy/ironic/guest-ssh "$@" ;;
+    install-guest-tools) exec source/deploy/ironic/install-guest-tools "$@" ;;
+    credentials)
+        [[ -t 0 && -t 1 ]] || fail "Terminal required"
+        if [[ $INDEX == 0 ]]; then
+            for role in admin operator viewer; do
+                printf 'Dashboard  %-8s  ' "$role"
+                cat "secrets/web/$role"
+            done
+        fi
+        printf 'IPMI  %s  %s UDP %s  operator  ' "$NODE_NAME" "$IPMI_ADDRESS" "$IPMI_PORT"
+        cat secrets/bmc/password
+        ;;
+    ca) cat config/ca.crt ;;
+    logs)
+        case ${1:-} in
+            ""|worker|bmc|labnet|accel|ironic|web|cuda) ;;
+            *) fail "Unknown service" ;;
+        esac
+        compose logs --tail 120 --no-color "$@"
+        ;;
+    cuda-up)
+        [[ -n $(compose ps -q accel) ]] || fail "Run ./labctl up first"
+        build_image cuda docker build -t ipmilab-cuda:local -f source/deploy/accelerators/Dockerfile.cuda source/deploy/accelerators
+        compose --profile cuda up -d --wait --no-deps cuda
+        # Compose reports running before asyncio has bound the socket.
+        python3 - <<'PY'
+import json
+import socket
+import time
+
+deadline = time.monotonic() + 30
+while time.monotonic() < deadline:
+    try:
+        with socket.socket(socket.AF_UNIX) as client:
+            client.settimeout(1)
+            client.connect("state/run/cuda.sock")
+            client.sendall(b'{"op":"status"}\n')
+            if json.loads(client.makefile("rb").readline(1024)).get("ok"):
+                break
+    except (OSError, ValueError):
+        pass
+    time.sleep(0.2)
+else:
+    raise SystemExit("CUDA socket not ready. Check ./labctl logs cuda")
+PY
+        ;;
+    cuda-down) cuda_down ;;
+    down)
+        # An optional worker may survive a profile-less compose down.
+        cuda_down
+        compose down --timeout 40
+        ;;
+    destroy)
+        [[ ${1:-} == 'destroy ipmilab on both Sparks' ]] || fail "Confirmation required"
+        running=$(docker ps -aq --filter label=com.docker.compose.project=ipmilab)
+        [[ -z $running ]] || fail "Lab containers still exist on spark$INDEX"
+        # Ironic creates root-owned directories. Only that directory is mounted
+        # in the disposable cleanup container. No other host path is writable.
+        if [[ $INDEX == 0 && -d state/ironic ]]; then
+            [[ ! -L state && ! -L state/ironic ]] || fail "Unexpected symlink in lab state"
+            docker run --rm --network none --read-only --user 0:0 --cap-drop ALL --cap-add DAC_OVERRIDE \
+                --mount "type=bind,src=$lab/state/ironic,dst=/state" --entrypoint /usr/bin/find \
+                ipmilab-bmc:local /state -xdev -mindepth 1 -delete
+        fi
+        rm -rf -- state disks secrets config results logs images
+        ;;
+    *) fail "Unknown remote action: $action" ;;
+esac

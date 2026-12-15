@@ -1,0 +1,7 @@
+**
+!native/
+!native/openipmi/
+!native/openipmi/**
+!deploy/
+!deploy/bmc/
+!deploy/bmc/**

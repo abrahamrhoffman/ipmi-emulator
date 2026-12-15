@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Install a signed-index, hash-locked Debian ipmitool set without guest Internet.
+set -euo pipefail
+cd "$(dirname "$0")"
+case "${1:-}" in
+    node-arm-01) arch=arm64 ;;
+    node-x86-01) arch=amd64 ;;
+    *) echo "Expected node-arm-01 or node-x86-01" >&2; exit 2 ;;
+esac
+node=$1
+cache="$HOME/ipmi-emulator/state/ironic/assets/guest-tools"
+lock=$(grep "  $arch/" guest-tools.sha256)
+mapfile -t packages < <(awk '{print $2}' <<< "$lock")
+( cd "$cache"; sha256sum --check - <<< "$lock" )
+docker exec ipmilab-ironic-1 lab-ironic verify "$node" >/dev/null || {
+    echo "Verify the deployed guest is active and powered on before installing tools." >&2
+    exit 1
+}
+deadline=$((SECONDS + 900))
+until ./guest-ssh "$node" "test \"\$(dpkg --print-architecture)\" = '$arch' && test \"\$(hostname)\" = '$node' && test -f /var/lib/cloud/instance/boot-finished" 2>/dev/null; do
+    if ((SECONDS >= deadline)); then
+        echo "SSH or cloud-init not ready on $node. Check the console and guest-ssh output." >&2
+        exit 1
+    fi
+    sleep 5
+done
+tar -C "$cache" -cf - -- "${packages[@]}" | ./guest-ssh "$node" "
+    set -eu
+    tmp=\$(mktemp -d)
+    cd \"\$tmp\"
+    tar --no-same-owner -xf -
+    printf '%s\n' '$lock' | sha256sum --check -
+    sudo env DEBIAN_FRONTEND=noninteractive dpkg --skip-same-version --refuse-downgrade -i $arch/*.deb
+    printf 'ipmi_si\nipmi_devintf\n' | sudo tee /etc/modules-load.d/ipmilab.conf >/dev/null
+    sudo modprobe ipmi_si
+    sudo modprobe ipmi_devintf
+    rm -- $arch/*.deb
+    rmdir $arch
+    cd /
+    rmdir \"\$tmp\"
+"
+exec ./check-guest "$node"

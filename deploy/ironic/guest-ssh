@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# SSH from Spark 0 to a deployed node without forwarding a guest port to the LAN.
+set -euo pipefail
+case "${1:-}" in
+    node-arm-01) address=10.77.0.11 ;;
+    node-x86-01) address=10.77.0.12 ;;
+    *) echo "Usage: guest-ssh {node-arm-01|node-x86-01} [command...]" >&2; exit 2 ;;
+esac
+node=$1
+shift
+if [[ "${1:-}" == --proxy ]]; then
+    exec docker exec -i ipmilab-ironic-1 python3 -uc '
+import os, select, socket, sys
+with socket.create_connection((sys.argv[1], 22), timeout=10) as sock:
+    sock.settimeout(None)
+    sources = [sock, 0]
+    while True:
+        for source in select.select(sources, [], [])[0]:
+            if source is sock:
+                data = sock.recv(65536)
+                if not data:
+                    sys.exit(0)
+                sys.stdout.buffer.write(data)
+                sys.stdout.buffer.flush()
+            else:
+                data = os.read(0, 65536)
+                if not data:
+                    sock.shutdown(socket.SHUT_WR)
+                    sources.remove(0)
+                else:
+                    sock.sendall(data)
+' "$address"
+fi
+lab="$HOME/ipmi-emulator"
+# Pin a separate host key for every fresh Ironic deployment. Power cycles
+# retain the same generation and reject changed host keys.
+generation=$(docker exec ipmilab-ironic-1 lab-ironic status "$node" | python3 -c '
+import hashlib, json, sys
+n = json.load(sys.stdin)["nodes"][0]
+if n["provision_state"] != "active" or n.get("power_state") != "power on":
+    sys.exit("Guest must be active and powered on before SSH")
+print(hashlib.sha256((n["uuid"] + n["provision_updated_at"]).encode()).hexdigest()[:16])
+')
+exec ssh -o "HostKeyAlias=$node-$generation" -o BatchMode=yes -o ConnectTimeout=15 -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
+    -o "UserKnownHostsFile=$lab/state/ironic/guest_known_hosts" \
+    -o "ProxyCommand='$lab/source/deploy/ironic/guest-ssh' $node --proxy" \
+    -i "$lab/secrets/id_ed25519" "debian@$node" "$@"

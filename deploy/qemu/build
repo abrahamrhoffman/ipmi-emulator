@@ -1,0 +1,10 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+case "${1:?architecture}" in aarch64|x86_64) ;; *) exit 2;; esac
+file=qemu-11.1.4.tar.xz
+if [ ! -f "$file" ]; then
+    curl -fsSL --retry 3 "https://download.qemu.org/$file" -o "$file.partial"
+    mv "$file.partial" "$file"
+fi
+docker build --build-arg TARGET="$1" -t ipmilab-qemu:local .

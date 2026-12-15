@@ -1,0 +1,40 @@
+services:
+  labnet:
+    ports:
+      - "172.16.101.1:51888:51888/udp"
+      - "${IPMI_ADDRESS}:8443:8443/tcp"
+  worker:
+    devices: [/dev/kvm:/dev/kvm]
+    group_add: ["${KVM_GID}"]
+  ironic:
+    image: ipmilab-ironic:local
+    restart: unless-stopped
+    network_mode: "${LABNET_MODE:-service:labnet}"
+    depends_on:
+      labnet: {condition: service_healthy}
+    cap_add: [NET_ADMIN]
+    volumes:
+      - ${LAB}/state/ironic:/var/lib/ipmi-lab
+      - ${LAB}/secrets/ironic:/run/secrets:ro
+      - ${LAB}/source/deploy/accelerators:/opt/ipmilab/accelerators:ro
+      - ${LAB}/secrets/id_ed25519.pub:/run/guest/id_ed25519.pub:ro
+  web:
+    image: ipmilab-web:local
+    init: true
+    labels:
+      lab.web-revision: "${WEB_REV}"
+      lab.tls-revision: "${TLS_REV:-unconfigured}"
+    restart: unless-stopped
+    network_mode: "${LABNET_MODE:-service:labnet}"
+    depends_on:
+      labnet: {condition: service_healthy}
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - ${LAB}/source/src:/app:ro
+      - ${LAB}/state/web:/state
+      - ${LAB}/config/ca.crt:/ca.crt:ro
+      - ${LAB}/secrets/web:/auth:ro
+      - ${LAB}/secrets/ironic:/ipmi:ro
+      - ${LAB}/secrets/worker/key:/arm-key:ro
+      - ${LAB}/secrets/worker/x86-key:/x86-key:ro

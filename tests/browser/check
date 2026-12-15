@@ -1,0 +1,10 @@
+#!/bin/bash
+# Run on Spark 0 with both guests up. TEST_SOL=1 sends a CR to the ARM console.
+set -euo pipefail
+cd "$HOME/ipmi-emulator"
+docker build -t ipmilab-browser:local source/tests/browser
+docker run --rm --network container:ipmilab-labnet-1 -e TEST_SOL="${TEST_SOL:-0}" \
+  -v "$PWD/secrets/web/admin:/passwords/admin:ro" \
+  -v "$PWD/secrets/web/operator:/passwords/operator:ro" \
+  -v "$PWD/secrets/web/viewer:/passwords/viewer:ro" \
+  -v "$PWD/source/tests/browser:/tests:ro" -v "$PWD/results:/tmp" ipmilab-browser:local

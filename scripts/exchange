@@ -1,0 +1,11 @@
+#!/bin/bash
+set -euo pipefail
+hosts=("${1:?missing spark0 SSH target}" "${2:?missing spark1 SSH target}")
+transfer() {
+    ssh -T -o BatchMode=yes "${hosts[$1]}" "cat ipmi-emulator/secrets/$2" |
+        ssh -T -o BatchMode=yes "${hosts[$3]}" "set -eu; umask 077; cd ipmi-emulator/secrets; d=$4; cat > \"\$d.new\"; test -s \"\$d.new\"; if test -f \"\$d\"; then cmp -s \"\$d\" \"\$d.new\" || { echo 'Remote key conflict' >&2; exit 1; }; rm \"\$d.new\"; else mv \"\$d.new\" \"\$d\"; fi"
+}
+transfer 0 wg/public 1 wg/peer
+transfer 1 wg/public 0 wg/peer
+transfer 1 bmc/password 0 ironic/node-x86-01
+transfer 1 worker/key 0 worker/x86-key

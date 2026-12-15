@@ -1,0 +1,78 @@
+name: ipmilab
+x-service: &service
+  restart: unless-stopped
+  init: true
+  security_opt: [no-new-privileges:true]
+  logging: {driver: local, options: {max-size: 10m, max-file: '3'}}
+x-member: &member
+  <<: *service
+  network_mode: "${LABNET_MODE:-service:labnet}"
+  depends_on:
+    labnet: {condition: service_healthy}
+  cap_drop: [ALL]
+services:
+  labnet:
+    <<: *service
+    image: ipmilab-net:local
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN, NET_RAW, DAC_OVERRIDE]
+    devices: [/dev/net/tun:/dev/net/tun]
+    env_file: ["${LAB}/config/node.env"]
+    volumes: ["${LAB}/secrets/wg:/wg:ro"]
+    ports:
+      - "${IPMI_ADDRESS}:${IPMI_PORT}:${IPMI_PORT}/udp"
+    healthcheck:
+      test: ['CMD-SHELL','ip link show tap0 && nft list table inet lab >/dev/null']
+      interval: 3s
+      timeout: 3s
+      retries: 10
+  worker:
+    <<: *member
+    image: ipmilab-qemu:local
+    labels:
+      lab.worker-revision: "${WORKER_REV}"
+    env_file: ["${LAB}/config/node.env"]
+    devices: [/dev/net/tun:/dev/net/tun]
+    volumes:
+      - ${LAB}/source/src:/app:ro
+      - ${LAB}/state/run:/state/run
+      - ${LAB}/state/control:/state/control
+      - ${LAB}/state/vm:/state/vm
+      - ${LAB}/state/sensors:/state/sensors
+      - ${LAB}/disks:/disks
+      - ${LAB}/secrets/worker/key:/key:ro
+    stop_grace_period: 38s
+  bmc:
+    <<: *member
+    image: ipmilab-bmc:local
+    env_file: ["${LAB}/config/node.env"]
+    environment:
+      IPMI_USER: operator
+      IPMI_MAC: "52:54:00:78:00:1${INDEX}"
+    volumes:
+      - ${LAB}/state/bmc:/state
+      - ${LAB}/state/control:/state/run
+      - ${LAB}/state/sensors:/state/sensors
+      - ${LAB}/secrets/bmc/password:/run/secrets/ipmi_password:ro
+  accel:
+    <<: *service
+    image: ipmilab-accel:local
+    cap_drop: [ALL]
+    network_mode: none
+    environment: {IPMILAB_CUDA: '1'}
+    volumes:
+      - ${LAB}/state/run:/state/run
+      - ${LAB}/state/sensors:/state/sensors:ro
+  cuda:
+    <<: *service
+    image: ipmilab-cuda:local
+    profiles: [cuda]
+    cap_drop: [ALL]
+    network_mode: none
+    devices: ['nvidia.com/gpu=0']
+    volumes:
+      - ${LAB}/state/run:/state/run
+networks:
+  default:
+    driver_opts:
+      com.docker.network.driver.mtu: '1700'

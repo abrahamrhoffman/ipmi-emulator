@@ -1,0 +1,248 @@
+#!/usr/bin/env python3
+"""Manage the two Spark hosts over SSH. Docker runs only on the Sparks."""
+import concurrent.futures
+import json
+import re
+from pathlib import Path
+import shlex
+import shutil
+import subprocess
+import sys
+import webbrowser
+
+ROOT = Path(__file__).resolve().parent
+HOST_FILE = ROOT / ".lab-hosts"
+HOSTS = tuple(HOST_FILE.read_text().splitlines()) if HOST_FILE.exists() else ("spark0", "spark1")
+if len(HOSTS) != 2 or not all(re.fullmatch(r"(?:[\w.][\w.-]*@)?[\w][\w.-]*", host) for host in HOSTS):
+    raise SystemExit("Expected two SSH targets in .lab-hosts, one per line (spark0, then spark1).")
+CONFIGS = ("config/arm.env", "config/x86.env")
+SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=12", "-o", "ServerAliveInterval=30"]
+CONFIRM = "destroy ipmilab on both Sparks"
+USAGE = """Usage: ./labctl COMMAND [arguments]
+
+  doctor                  Check SSH, configured IPs, Docker, KVM and free space
+  sync                    Copy project source and node configuration to each host
+  build                   Sync, bootstrap secrets and build remote Docker images
+  up [--deploy]           Build, prepare images and start all services on both hosts
+                          --deploy also provisions the two guests through Ironic
+  status [NODE|all]       Query current Ironic, worker and guest channel state
+  hosts | jobs            Show host capacity or recent controller jobs
+  bmc | sensors | inventory | events | history NODE|all   Query node details
+  dashboard               Print the HTTPS URL and open it in an interactive session
+  ca                      Write the public dashboard CA certificate to stdout
+  credentials             Show web and BMC credentials on a terminal only
+  logs [spark0|spark1] [SERVICE]   Show the last 120 lines per service
+  ipmi NODE [COMMAND...]  Run ipmitool through the node's private LAN+ endpoint
+  console NODE            Open serial-over-LAN interactively (press Enter, then ~.)
+  ssh NODE [COMMAND...]   Connect to a deployed Debian guest via spark0
+  deploy NODE|all         Provision via Ironic, install and check guest tools
+  install-guest-tools NODE|all  Install and check tools on a deployed guest
+  enroll | inspect | provide | verify NODE|all   Run individual Ironic stages
+  undeploy NODE --confirm NODE                 Deprovision a guest
+  power NODE [on|off|soft|reset|cycle]          Read or change power
+  boot NODE [disk|pxe|none] [--persistent]     Read or set the boot override
+  workload NODE DEVICE [--seed 0..255] [--selftest] [--compare-cuda]
+  fault NODE FAULT        Inject a fault or use clear to recover
+  cuda up | cuda down     Enable or remove optional CUDA workers on both hosts
+  test all                Run the controller's integration checks
+  down                    Stop both stacks, preserving state and credentials
+  destroy                 Stop both stacks and erase lab state after confirmation
+
+Use node-arm-01 on spark0 and node-x86-01 on spark1. Other application commands
+are passed unchanged to the controller. Run ./labctl --help for this list."""
+
+
+def run(args, **kwargs):
+    return subprocess.run([str(a) for a in args], cwd=ROOT, check=True, **kwargs)
+
+
+def node_config(index):
+    return dict(line.split("=", 1) for line in (ROOT / CONFIGS[index]).read_text().splitlines()
+                if line and not line.startswith("#"))
+
+
+DASHBOARD = "https://" + node_config(0)["IPMI_ADDRESS"] + ":8443"
+
+
+def node_index(name):
+    for i in range(len(HOSTS)):
+        if name in (node_config(i)["NODE_NAME"], f"spark{i}"):
+            return i
+    raise SystemExit(f"Unknown node {name!r}. Use node-arm-01 or node-x86-01.")
+
+
+def remote(index, *arguments, tty=False, stdout=None):
+    cmd = ["ipmi-emulator/source/scripts/remote", *arguments]
+    # Let ipmitool see its own ~. escape, so it can close the SOL session.
+    options = ["-tt", "-e", "none"] if tty else ["-T"]
+    return run([*SSH, *options, HOSTS[index], shlex.join(cmd)],
+               stdin=None if tty else subprocess.DEVNULL, stdout=stdout)
+
+
+def both(func, *args):
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        jobs = [pool.submit(func, i, *args) for i in range(len(HOSTS))]
+        for job in jobs:
+            job.result()
+
+
+def doctor(index):
+    # This also works before the first sync. The script runs from stdin.
+    config = node_config(index)
+    cmd = shlex.join(["bash", "-s", "--", "doctor", str(index), config["IPMI_ADDRESS"],
+                      config["IPMI_PORT"]])
+    run([*SSH, "-T", HOSTS[index], cmd], input=(ROOT / "scripts/remote").read_bytes())
+
+
+def sync(index):
+    host = HOSTS[index]
+    run([*SSH, "-T", host, 'umask 077 && mkdir -p "$HOME/ipmi-emulator/source"'],
+        stdin=subprocess.DEVNULL)
+    # Keep the QEMU archive cached on the host. The remote secrets and VM
+    # disks live outside the source directory and are never mirrored.
+    excludes = ["__pycache__/", "*.pyc", "*.part", "*.partial", "*.tar.xz", "*.qcow2",
+                ".env", "*.pem", "*.key", ".DS_Store", ".pytest_cache/", "secrets/"]
+    run(["rsync", "-a", "-e", shlex.join(SSH), *["--exclude=" + p for p in excludes],
+         ".dockerignore", "config", "deploy", "native", "scripts", "src", "tests",
+         host + ":ipmi-emulator/source/"])
+    remote(index, "configure", str(index))
+
+
+def terminal():
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        raise SystemExit("This command requires an interactive terminal for input and output.")
+
+
+def guest_tools(target, deploy=False):
+    names = [node_config(i)["NODE_NAME"] for i in range(len(HOSTS))]
+    if target != "all":
+        if target not in names:
+            raise SystemExit(f"Unknown server {target!r}. Use a node name or all.")
+        names = [target]
+
+    def provision(name):
+        # Keep each guest independent so that the other node can finish if
+        # one deployment fails. Only JSON results go to the caller's stdout.
+        result = {}
+        if deploy:
+            job = remote(0, "app", "deploy", name, stdout=subprocess.PIPE)
+            result = json.loads(job.stdout)[name]
+        remote(0, "install-guest-tools", name, stdout=sys.stderr)
+        return dict(result, guest_tools_verified=True)
+
+    completed = {}
+    failed = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(names)) as pool:
+        jobs = {name: pool.submit(provision, name) for name in names}
+        for name, job in jobs.items():
+            try:
+                completed[name] = job.result()
+            except (subprocess.CalledProcessError, ValueError, KeyError):
+                failed.append(name)
+    if failed:
+        raise SystemExit(json.dumps({"completed": completed, "failed": failed}, indent=2))
+    print(json.dumps(completed, indent=2))
+
+
+def main(args):
+    if not args or args[0] in ("help", "-h", "--help"):
+        print(USAGE)
+        return
+    command, *rest = args
+    if command in ("doctor", "sync", "build", "down", "destroy", "credentials",
+                   "dashboard", "ca") and rest:
+        raise SystemExit(f"{command} takes no arguments")
+    if command in ("doctor", "sync", "build", "up"):
+        if command == "up" and rest not in ([], ["--deploy"]):
+            raise SystemExit("Usage: ./labctl up [--deploy]")
+        for tool in ("ssh", "rsync"):
+            if not shutil.which(tool):
+                raise SystemExit(f"{tool} is required on the client")
+        both(doctor)
+        if command == "doctor":
+            return
+        both(sync)
+        if command == "sync":
+            return
+        both(remote, "bootstrap")
+        run(["scripts/exchange", *HOSTS])
+        both(remote, "build")
+        if command == "build":
+            return
+        remote(0, "assets")
+        both(remote, "up")
+        both(remote, "ready")
+        if rest:
+            guest_tools("all", deploy=True)
+        print(DASHBOARD)
+    elif command == "dashboard":
+        print(DASHBOARD, flush=True)
+        if sys.stdout.isatty():
+            webbrowser.open(DASHBOARD)
+    elif command == "ca":
+        remote(0, "ca")
+    elif command in ("deploy", "install-guest-tools"):
+        if len(rest) != 1:
+            raise SystemExit(f"Usage: ./labctl {command} NODE|all")
+        guest_tools(rest[0], deploy=command == "deploy")
+    elif command == "credentials":
+        terminal()
+        for i in range(len(HOSTS)):
+            remote(i, "credentials", tty=True)
+    elif command == "logs":
+        indices = [0, 1]
+        if rest and rest[0] in ("spark0", "spark1"):
+            indices = [node_index(rest.pop(0))]
+        elif rest and rest[0] in ("web", "ironic"):
+            indices = [0]
+        if len(rest) > 1:
+            raise SystemExit("Usage: ./labctl logs [spark0|spark1] [SERVICE]")
+        for i in indices:
+            print(f"== spark{i} ==", flush=True)
+            remote(i, "logs", *rest)
+    elif command == "ssh":
+        if not rest or rest[1:2] == ["--proxy"]:
+            raise SystemExit("Usage: ./labctl ssh NODE [COMMAND...]")
+        node = node_config(node_index(rest[0]))["NODE_NAME"]
+        if len(rest) == 1:
+            terminal()
+        remote(0, "guest-ssh", node, *rest[1:], tty=len(rest) == 1)
+    elif command in ("ipmi", "console"):
+        if not rest or (command == "console" and len(rest) != 1):
+            raise SystemExit("Usage: ./labctl console NODE or ./labctl ipmi NODE [COMMAND...]")
+        i = node_index(rest.pop(0))
+        if command == "console" or rest[:2] == ["sol", "activate"]:
+            terminal()
+            remote(i, "console", tty=True)
+        else:
+            remote(i, "ipmi", *(rest or ["power", "status"]))
+    elif command == "cuda":
+        if rest not in (["up"], ["down"]):
+            raise SystemExit("Usage: ./labctl cuda up|down")
+        both(remote, "cuda-" + rest[0])
+    elif command == "down":
+        both(remote, "down")
+    elif command == "destroy":
+        terminal()
+        print("This permanently erases both lab disks, BMC state, Ironic database, cached guest "
+              "images, logs and credentials. It leaves source files and Docker images in place.")
+        if input(f'Type "{CONFIRM}" to continue\n') != CONFIRM:
+            raise SystemExit("Cancelled")
+        both(remote, "down")
+        both(remote, "destroy", CONFIRM)
+    else:
+        if command == "workload" and "--compare-cuda" in rest:
+            if len(rest) < 3 or rest[1] not in ("gpu-add", "gpu-matmul"):
+                raise SystemExit("Usage: ./labctl workload NODE gpu-add|gpu-matmul --compare-cuda")
+            remote(node_index(rest[0]), "cuda-up", stdout=sys.stderr)
+        remote(0, "app", *args)
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1:])
+    except subprocess.CalledProcessError as exc:
+        # Do not echo command arguments, which can include sensitive data.
+        raise SystemExit(f"{exc.cmd[0]} exited with status {exc.returncode}") from None
+    except KeyboardInterrupt:
+        raise SystemExit(130)

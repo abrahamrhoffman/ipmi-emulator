@@ -1,0 +1,16 @@
+#!/bin/bash
+# Run on Spark 0 after ./labctl build. These checks never change running VMs.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+test_in() {
+    local image=$1
+    shift
+    docker run --rm -i --network none --cap-drop ALL --read-only --tmpfs /tmp \
+       -v "$PWD:/project:ro" -w /project --env PYTHONPATH=/project/src \
+       --entrypoint python3 "ipmilab-$image:local" -B "$@"
+}
+test_in qemu tests/test_worker.py
+test_in web tests/test_cli.py
+test_in web tests/test_controller.py
+test_in ironic deploy/ironic/test_lab.py
+python3 -B tests/bmc_smoke.py

@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Host entry point. Only the temporary VM gets administrative build privileges.
+set -eu -o pipefail
+cd "$(dirname "$0")"
+export LAB_ROOT="${LAB_ROOT:-$HOME/ipmi-emulator/state/ironic}"
+mkdir -p "$LAB_ROOT/assets"
+exec 9> "$LAB_ROOT/.prepare-assets.lock"
+flock -n 9 || { echo "Asset preparation is already running" >&2; exit 1; }
+python3 fetch-assets.py
+docker build --target builder -t ipmi-lab-ipa-builder:dev .
+docker run --rm --name ipmi-lab-ipa-build --device /dev/kvm --cpus=3 --memory=8g \
+    -v "$LAB_ROOT/assets:/var/lib/ipmi-lab/assets" ipmi-lab-ipa-builder:dev
