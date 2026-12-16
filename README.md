@@ -32,3 +32,7 @@ Expect `Chassis Power is off` on a fresh lab. To explore the dashboard, run `./l
 ```
 
 [Operations guide](docs/operations.md) · [Ironic provisioning](deploy/ironic/README.md) · [GPU and TPU simulation](docs/accelerators.md) · [Test results](docs/validation.md)
+
+## Progressive deployment lab
+
+[SparkDeploy](spark-deploy/README.md) rolls out signed routing changes to a dedicated Go service on each Spark. Run `./spark-deploy/deploy demo --drill` for an offline failure and recovery exercise. Use `./spark-deploy/deploy doctor --live` to check the lab before deploying.
