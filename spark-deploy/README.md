@@ -4,45 +4,44 @@ Ship a signed configuration change to two running Go services, pause partway, th
 
 **The first failure exercise** exposes ten of 100 request IDs on the first host to a bad policy. Two return HTTP 503. The controller should restore the baseline, verify both hosts and report that the second host never saw the candidate.
 
-## Start from the original IPMI checkout
+## Start from the lab checkout
 
-The client needs Python 3.10+ on macOS or Linux. For a portable build in Downloads, open the existing repository root in VS Code.
+Use Python 3.10+ on macOS or Linux. From the repository root, inspect the plan offline and check the live hosts without deploying.
 
 ```sh
-spark_deploy() { python3 "$HOME/Downloads/SparkDeploy.pyz" "$@"; }
-spark_deploy plan
-spark_deploy doctor --live
+./labctl rollout plan --json
+./labctl rollout doctor --live --json
 ```
 
-With the feature branch checked out, use `./spark-deploy/deploy` in place of the shell function. The CLI reads the working directory by default. Supply `--lab-root /absolute/path/to/ipmi-emulator` if the lab files are in another checkout.
+The standalone `./spark-deploy/deploy` and portable `python3 ~/Downloads/SparkDeploy.pyz` accept the same subcommands. Both default to the current directory for inventory. Set `--lab-root /path/to/ipmi-emulator` to use another checkout with a launcher that supports [lab readiness](../docs/operations.md#physical-spark-experiments).
 
 **Before a live release** check that the Mac can already SSH to both physical Sparks with pinned host keys and noninteractive authentication. The launcher reads the IPMI project's two-line `.lab-hosts` or falls back to `spark0` and `spark1`. The lab must be online, idle and out of maintenance. Each target needs Linux ARM64, Python 3.10+, Docker access and OpenSSH with Ed25519 signing support. The first build needs disk space and registry access to pull the digest-pinned Go builder. The Mac needs neither Go nor Docker. Use trusted lab hosts and keep the Mac awake.
 
 ### Prove containment first
 
 ```sh
-spark_deploy run --live --drill
+./labctl rollout run --live --drill
 open ~/SparkDeploy/live/latest.html
 ```
 
-Expected exit **1** and status **ROLLED_BACK**. Look for two errors on spark0 at 10%, zero candidate exposure on spark1, then a clean baseline check on both. The fault is built into the dedicated routing workload. It cannot send faults to IPMI, a GPU or an outside service. To exercise the controller offline, use `spark_deploy demo --drill` and open `~/SparkDeploy/demo/latest.html`.
+Expected exit **1** and status **ROLLED_BACK**. Look for two errors on spark0 at 10%, zero candidate exposure on spark1, then a clean baseline check on both. The fault is built into the dedicated routing workload. It cannot send faults to IPMI, a GPU or an outside service. To exercise the controller offline, use `./labctl rollout demo --drill` and open `~/SparkDeploy/demo/latest.html`.
 
 ### Run a clean release
 
 ```sh
-spark_deploy run --live --pause-after 1
-spark_deploy status --live --json
-spark_deploy resume --live
+./labctl rollout run --live --pause-after 1
+./labctl rollout status --live --json
+./labctl rollout resume --live
 open ~/SparkDeploy/live/latest.html
 ```
 
-The intentional pause exits **2**. Only resume if the reason is the requested checkpoint or you have corrected a stated preflight problem. For uninterrupted execution use `spark_deploy run --live`. A successful deployment leaves two isolated containers running at 100% candidate exposure for inspection.
+The intentional pause exits **2**. Only resume if the reason is the requested checkpoint or you have corrected a stated preflight problem. For uninterrupted execution use `./labctl rollout run --live`. A successful deployment leaves two isolated containers running at 100% candidate exposure for inspection.
 
 ### Restore and clean up
 
 ```sh
-spark_deploy rollback --live
-spark_deploy remove --live
+./labctl rollout rollback --live
+./labctl rollout remove --live
 ```
 
 Rollback restores the baseline policy and checks both services. Removal only accepts a rolled-back release. It checks ownership labels and exact Docker IDs and removes the two lab routing containers. It retains image caches, signing keys, host trust pins, the local journal and run evidence. It leaves the IPMI services, VMs, drivers and networks alone.
@@ -74,7 +73,7 @@ The baseline disables prefix caching and sets a batch limit of eight. The defaul
 - **Rollback.** A failed canary triggers a signed return to the fixed baseline. The controller independently verifies each host. If one target is unreachable, the reachable peer can still be restored. A partial restore reports `recovery_required`. Restore connectivity and rerun `rollback --live`. Only a verified baseline is eligible for another rollout in this lab.
 - **Runtime.** A per-host worker builds the same SHA-256-identified three-file Go service bundle on each machine. It pins the service hash and signing public key on first use. The build uses a fixed multi-architecture builder digest, no third-party Go packages and no build-step network. Each runtime uses a non-root user, read-only scratch image, no network beyond loopback, no Linux capabilities, one CPU and a 256 MiB memory limit. Build resources are separate from runtime limits.
 - **Trust.** The Mac creates a dedicated, unencrypted Ed25519 key inside the private mode directory. Only the public key and signed payloads go to the hosts. The signature covers the target, service digest, predecessor, sequence, configuration and revision. A monotone sequence blocks stale writes. The service checks the content hash and compare-and-swap predecessor. Keep the signing key private. Existing SSH and Docker access are trusted. An administrator with access to either machine can change its trusted code or keys. The service build has no external attestation.
-- **State.** The journal, key and reports live under `~/SparkDeploy/<mode>`. Worker metadata lives under `~/ipmi-emulator/sparkdeploy/live/<node>` on the Sparks. Use the original key, client version, inventory and state directory across launches. A changed service bundle or signer is rejected. Do not delete state to bypass a mismatch. The runtime configuration is in memory. A container restart loses it. Roll back to restore the pinned baseline if resume reports drift.
+- **State.** The journal, key and reports live under `~/SparkDeploy/<mode>`. Worker metadata lives under `~/ipmi-emulator/sparkdeploy/live/<node>` on the Sparks. Use the original key, client version, inventory and state directory across launches. A changed service bundle or signer is rejected. Live targets are pinned by a hash of the Linux machine ID and the Ed25519 SSH host public key at `/etc/ssh/ssh_host_ed25519_key.pub`. The two reference Sparks share a machine ID. Verify host key changes before attempting recovery. Finish releases created by an earlier client with that client. Do not delete state to bypass a mismatch. The runtime configuration is in memory. A container restart loses it. Roll back to restore the pinned baseline if resume reports drift.
 
 ## Agents, operators and CI
 

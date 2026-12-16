@@ -115,6 +115,37 @@ sleep 2
 
 Check for fan threshold assertion followed by deassertion in the SEL. To exercise numeric kernels without a VM, use `./labctl workload NODE gpu-add --selftest --seed 7`. Omit `--selftest` for the guest path. `--compare-cuda` starts the optional CUDA worker on that node before running a GPU calculation. `./labctl cuda up` starts it on both Sparks. `./labctl cuda down` removes both optional workers and their sockets. See [accelerator checks](accelerators.md) for limits and expected results.
 
+## Physical Spark experiments
+
+Use Python 3.10+ on the client. The commands below inspect the lab and the two physical Sparks. They leave guest power and storage alone, use the existing SSH trust and keep model downloads and container launches out of preflight.
+
+```sh
+./labctl status
+./labctl jobs
+./labctl readiness
+./labctl qualify doctor --json
+./labctl rollout doctor --live --json
+```
+
+`readiness` and authenticated `GET /api/v1/readiness` return `{"ready":true,"blockers":[]}` when both workers match the expected identities, Ironic reports known idle states with no maintenance or pending transitions, and the entire job table contains only terminal states. A successful query can return `ready: false`. Check the boolean and read `blockers`. The recent jobs list alone can miss an older running operation. Guests may be absent or powered off.
+
+Use **Hosts → Check readiness** in the dashboard for the same snapshot. The dashboard has no access to the client's SSH inventory, signing key or local reports. The tool-specific doctor commands also check physical hardware or host identity and Docker. If the web controller predates the endpoint, the updated launcher runs the same probe from stdin over SSH inside the web container with a read-only database connection. The API and dashboard panel become available after the next idle-window `./labctl up`.
+
+| Task | Command | Effect |
+| --- | --- | --- |
+| Compare inference | `./labctl qualify run --live` | Launch paired vLLM trials on both physical GPUs. Images and public model files may be downloaded. |
+| Inspect a completed run | `./labctl qualify status RUN_ID --json` | Verify the local evidence checksum and return the saved verdict. |
+| Approve a candidate | `./labctl qualify promote RUN_ID` | Update the local approval history after a full live pass. |
+| Review a routing change | `./labctl rollout plan --json` | Validate the policy locally and print the stages and digests. |
+| Stage the policy | `./labctl rollout run --live --pause-after 1` | Build isolated routing services and stop after the first verified stage. |
+| Inspect a release | `./labctl rollout status --live --json` | Read the last journaled state without polling the hosts. |
+
+A SparkQual run measures an image, model and workload. The default SparkDeploy policy also changes the batch limit, and its Go service measures synthetic routing over loopback. Approval of one never starts or approves the other. `qualify rollback` restores a previous local approval. `rollout rollback --live` restores and checks the baseline on the routing services. Follow it with `rollout remove --live` before shutting down the lab if the services are no longer needed. They run outside the VM Compose stack.
+
+Readiness is a snapshot. Coordinate with other operators before provisioning guests, starting CUDA workers or scheduling experiments. The launchers share a lock at `~/.cache/ipmilab/spark.lock` to prevent simultaneous qualification and rollout on the same client account. Other clients and Ironic can still start work. Status, pause and emergency rollback remain available. Use the same client and state directory throughout a release.
+
+Both namespaces preserve the tool's exit status and accept `--json` after the subcommand. See [SparkQual](../spark-qual/README.md) for replay and confidence limits and [SparkDeploy](../spark-deploy/README.md) for promotion, pause and recovery. The launcher only syncs lab service files. The clients send worker code over SSH and store results locally.
+
 ## Noninteractive checks
 
 The launcher uses SSH batch mode. Controller commands authenticate inside the web container and verify the local CA. They write JSON results to stdout, job progress to stderr and return a nonzero exit status on failure. A successful status query can describe an offline node. Check the returned state or use `test` for a pass/fail result. The following example needs no password file on the client.

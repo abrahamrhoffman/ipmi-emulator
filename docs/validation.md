@@ -1,6 +1,40 @@
 # Lab validation
 
-The following checks ran on the two DGX Sparks on December 15, 2026. The client used SSH for orchestration. [The dashboard screenshot](dashboard.png) was captured in Chromium on Spark 0 with both guests active.
+The original VM and BMC checks ran on the two DGX Sparks on December 15, 2026. The client used SSH for orchestration. [The dashboard screenshot](dashboard.png) was captured in Chromium on Spark 0 with both guests active.
+
+## Spark integration checks on December 16, 2026
+
+Run the offline suites from the repository root. The launcher fixtures need Python 3.11+. The Go service tests require Go 1.22+ and a compiler for race detection.
+
+```sh
+python3 -B tests/launcher_smoke.py
+python3 -B tests/spark_smoke.py
+(cd spark-qual && python3 -B -m unittest discover -s tests)
+(cd spark-deploy && python3 -B -m unittest discover -s tests)
+(cd spark-deploy/service && go test -race ./...)
+```
+
+Both launcher fixtures, 51 SparkQual tests, 28 SparkDeploy tests and four Go tests passed. The combined fixture checks JSON, exit codes, paths with spaces, unavailable readiness, contention, replay and refusal to approve a simulation. The deployment drill returned two errors on the first host at 10% exposure and restored baseline before the second host received the candidate. The clean simulation paused, resumed, promoted and rolled back.
+
+The [original SparkQual workflow](https://github.com/abrahamrhoffman/ipmi-emulator/actions/runs/49728806565) and [original SparkDeploy workflow](https://github.com/abrahamrhoffman/ipmi-emulator/actions/runs/49731680743) passed on the feature branches. The latter exercised two real containers on each of the ARM64 and x86-64 hosted runners. Recheck those workflows on the integrated revision when publishing.
+
+For the [physical preflights](operations.md#physical-spark-experiments), run the following with no active jobs. The optional guest verification requires both guests to be running.
+
+```sh
+./labctl status
+./labctl jobs
+./labctl readiness
+./labctl verify all
+./labctl qualify doctor --verify-lab --json
+./labctl rollout doctor --live --json
+```
+
+- Both GB10s reported driver 580.178.04. The Sparks shared a Linux machine ID and had distinct SSH host keys. Both preflights returned `ready: true` after including the public host key in the deployment identity.
+- Both guests passed inspection verification, LAN+, KCS, graphics and all three numeric checks with CUDA disabled. VM start times and Ironic deployment timestamps stayed unchanged.
+- On Spark 0, `tests/check` passed against a temporary source tree using the existing lab images. The readiness fixture caught a running job behind 27 newer entries. It rejected unavailable Ironic data, unexpected identities and unknown states.
+- An isolated HTTPS controller on Spark 0 read the live job database through a read-only mount with startup migrations and collection disabled. Authenticated readiness, desktop and mobile Chromium checks, and role restrictions passed. The running dashboard stayed on its original version. The integrated CLI also passed against that version using the SSH compatibility probe.
+
+No model downloads, live GPU benchmarks or routing policy changes were part of these checks. A successful preflight makes no claim about vLLM performance or canary health.
 
 ## Repeat the checks
 

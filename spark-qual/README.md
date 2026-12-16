@@ -4,43 +4,34 @@ Run an inference change on two DGX Sparks, reproduce the result, and decide whet
 
 The included experiment changes just one setting. The baseline disables prefix caching. The candidate enables it. They use the same ARM64 vLLM image, the same pinned Qwen2.5 0.5B Instruct weights and the same prompts with a shared prefix. This tests a specific optimization under a repeated-prefix workload. It does not characterize all inference traffic.
 
-## Start in VS Code
+## Start from the lab checkout
 
 From the repository root on the Mac, use Python 3.10+ and OpenSSH. No Python packages, Docker installation on the Mac or new SSH keys are required.
 
 ```sh
-cd spark-qual
-./qualify demo --scenario regression
-open results/demo.html
+./labctl qualify demo --scenario regression
+open spark-qual/results/demo.html
 ```
 
-This intentional failure exits 1 and should show a **simulated 15% throughput loss on spark1**. Use `./qualify demo` for a clean pass and `--scenario noisy` or `--scenario wrong-answer` to exercise other outcomes. Demo runs never qualify hardware.
+This intentional failure exits 1 and should show a **simulated 15% throughput loss on spark1**. Use `./labctl qualify demo` for a clean pass and `--scenario noisy` or `--scenario wrong-answer` to exercise other outcomes. Demo runs never qualify hardware.
 
 ### Run on the two Sparks
 
-Use trusted, idle hosts. A full experiment launches 12 sequential vLLM containers per Spark, one at a time. Initial image pulls and model downloads can take a while. Keep the Mac connected and awake. The preflight checks lab status and jobs, GPU identity, available RAM, active compute processes and Docker access. It does not stop existing workloads.
+Use trusted, idle hosts. A full experiment launches 12 sequential vLLM containers per Spark, one at a time. Initial image pulls and model downloads can take a while. Keep the Mac connected and awake. The preflight checks lab readiness, GPU identity, available RAM, active compute processes and Docker access. It does not stop existing workloads.
 
 ```sh
-./qualify doctor
-./qualify run --live
-open results/live.html
+./labctl qualify doctor
+./labctl qualify run --live
+open spark-qual/results/live.html
 ```
 
-A shorter first check is `./qualify smoke --live`. It runs each configuration once per host. A healthy smoke run exits **2** because one pair cannot qualify a release. The full run always starts with new measurements. To include the existing guest integration suite, add `--verify-lab` if both guests have been provisioned and are ready. There is no need to run `labctl up`, enable passthrough or change the VM configuration.
+A shorter first check is `./labctl qualify smoke --live`. It runs each configuration once per host. A healthy smoke run exits **2** because one pair cannot qualify a release. The full run always starts with new measurements. To include the existing guest integration suite, add `--verify-lab` if both guests have been provisioned and are ready. There is no need to run `labctl up`, enable passthrough or change the VM configuration.
 
-If using a **separate Git worktree**, run from the original IPMI checkout. This preserves the active checkout and uses its existing local inventory and labctl.
-
-```sh
-git fetch origin feature/spark-qualification &&
-git worktree add --detach ../ipmi-sparkqual FETCH_HEAD &&
-../ipmi-sparkqual/spark-qual/qualify run --live --lab-root "$PWD"
-```
-
-For subsequent runs omit the first two lines. The report is in `../ipmi-sparkqual/spark-qual/results/live.html`. Use the same `--lab-root` on subsequent live replays. With a custom profile or results directory, pass absolute paths because the launcher changes to the spark-qual directory.
+When running from a separate worktree, pass `--lab-root /path/to/ipmi-emulator` to select the checkout with your local inventory and a launcher that supports `labctl readiness`. Use the same path for live replays. Paths for `--profile` and `--results` resolve from the caller's directory. The standalone `./spark-qual/qualify` command accepts the same arguments.
 
 ### Single-file launcher
 
-If you have the portable build in Downloads, you can keep your current VS Code branch. From the original IPMI repository root, run the following.
+If you have the portable build in Downloads, run it from the updated IPMI checkout.
 
 ```sh
 python3 ~/Downloads/SparkQual.pyz run --live
@@ -53,7 +44,7 @@ To reproduce the portable build, run `python3 build.py` from `spark-qual` in a c
 
 ## What runs where
 
-- **Client** reads the existing `.lab-hosts` in the lab root, or uses `spark0` and `spark1`. Two persistent SSH pipes send the worker code and JSON. No daemon, remote checkout, public port or new SSH trust is needed. The launcher reads labctl status and jobs when labctl exists. It refuses an offline worker, a node in maintenance or active lab provisioning. Raw lab output, credentials and SSH destinations are excluded from normal run manifests. Avoid simultaneous provisioning while benchmarking.
+- **Client** reads the existing `.lab-hosts` in the lab root, or uses `spark0` and `spark1`. Two persistent SSH pipes send the worker code and JSON. No daemon, remote checkout, public port or new SSH trust is needed. The launcher requires [lab readiness](../docs/operations.md#physical-spark-experiments) before preflight, before each trial phase and before issuing a verdict. A failed check ends the experiment with an error. Raw lab output, credentials and SSH destinations are excluded from normal run manifests. Avoid simultaneous provisioning while benchmarking.
 - **Each Spark** must be an ARM64 GB10 system with Python 3.10+, Docker, the NVIDIA container runtime and a compatible driver. The SSH account must already be able to run Docker. It should have at least 35 GiB free on the Docker filesystem for a new image, 3 GiB for the model cache and available unified memory above 20% of system RAM plus 10 GiB. The memory check is a guard, not a hard reservation. The launcher refuses to compete with an existing GPU compute process. It never shuts down the lab's optional CUDA worker.
 - **Preparation** pulls missing images through Docker and downloads seven public files from Hugging Face on each Spark. Tags use the locally cached image if present. The tool verifies the weights' published SHA-256 and checks all model file hashes and image content IDs across hosts. For a release use an immutable ARM64 image digest. Weight files and a lock live under `~/ipmi-emulator/sparkqual`. The model directory mounts read-only. Docker caches remain for future trials.
 - **Measurement** uses Docker's isolated loopback network with no exposed ports. Only the ephemeral serving container receives access to the GPU. The benchmark uses OpenAI chat-completion event streams from inside that same container via docker exec. A second qualification cannot acquire the same host lock. No VM disks, network devices, RDMA settings, shared Docker services or host drivers are reconfigured.
@@ -64,10 +55,10 @@ To reproduce the portable build, run `python3 build.py` from `spark-qual` in a c
 Build and publish a trusted ARM64 vLLM-compatible image through your normal build process, or load it under the same unique tag on both Sparks. The image must provide the vllm and python3 executables. Record the source commit in your image tag or supply its digest. Compare one change at a time.
 
 ```sh
-./qualify run --live --candidate-image "$CANDIDATE_IMAGE"
+./labctl qualify run --live --candidate-image "$CANDIDATE_IMAGE"
 ```
 
-This option copies the baseline settings into the candidate, replacing **only the image**. For a different workload, copy `sparkqual/profile.json`, edit both variants and run `./qualify run --live --profile /absolute/path/to/profile.json`. This version supports the listed seven-file, single-safetensors Qwen model layout with an existing chat template. Use only public or synthetic prompts. Exact test responses and local diagnostics appear in saved evidence. A different model requires revised tests. No private credentials or model access tokens are handled.
+This option copies the baseline settings into the candidate, replacing **only the image**. For a different workload, copy `spark-qual/sparkqual/profile.json`, edit both variants and run `./labctl qualify run --live --profile /absolute/path/to/profile.json`. This version supports the listed seven-file, single-safetensors Qwen model layout with an existing chat template. Use only public or synthetic prompts. Saved evidence includes exact test responses. The worker excludes raw Docker logs and stderr. A different model requires revised tests. No private credentials or model access tokens are handled.
 
 ## Qualification rules
 
@@ -108,27 +99,27 @@ Runs, replays and status queries return `run_id`, `mode`, `smoke`, `replay_of`, 
 
 ## Developer feedback and replay
 
-Each completed run writes a timestamped directory in `results/`. Open `report.html` to see uncertainty, per-host comparisons, incorrect answers, prior runs and a replay command. `profile.json` records the actual inputs. `environment.json` records hardware and image identities after setup. `trials.jsonl` accumulates completed trials. `run.json` includes results, per-request samples, timing, package versions and an integrity checksum. Failures before setup may have only a profile and an error report.
+Each completed run writes a timestamped directory in `spark-qual/results/`. Open `report.html` to see uncertainty, per-host comparisons, incorrect answers, prior runs and a replay command. `profile.json` records the actual inputs. `environment.json` records hardware and image identities after setup. `trials.jsonl` accumulates completed trials. `run.json` includes results, per-request samples, timing, package versions and an integrity checksum. Failures before setup may have only a profile and an error report.
 
 ```sh
-./qualify replay RUN_ID --live
-./qualify promote RUN_ID
-./qualify rollback
+./labctl qualify replay RUN_ID --live
+./labctl qualify promote RUN_ID
+./labctl qualify rollback
 ```
 
 Replay a simulation without `--live`. For hardware, replay rejects changes to the harness, device identities, driver, kernel, Docker version, image IDs or model bytes when that prior evidence exists. Use the original checkout and cached or digest-pinned images. Exact latency can vary. For fresh comparisons after a tool or driver update, start a new run.
 
-Promotion only updates a **local** release record in `results/approved.json`. Rollback restores the previous approval in that file. Neither deploys a serving system. Checksums detect accidental changes, not malicious edits. Keep results in a trusted directory.
+Promotion only updates a **local** release record in `spark-qual/results/approved.json`. Rollback restores the previous approval in that file. Neither deploys a serving system. Checksums detect accidental changes, not malicious edits. Keep results in a trusted directory.
 
-Use `results/live.prom` with a Prometheus textfile collector. Simulations write `demo.prom` separately. First feedback runs from launcher start through the first balanced pair, including provisioning. GPU hours sum container lifetimes for completed trials, including cold starts. They exclude incomplete and failed trials and do not measure GPU busy cycles. The full history enables tracking time to feedback, regression frequency and GPU consumption. Report latency excludes model startup, checks and warmups.
+Use `spark-qual/results/live.prom` with a Prometheus textfile collector. Simulations write `demo.prom` separately. First feedback runs from launcher start through the first balanced pair, including provisioning. GPU hours sum container lifetimes for completed trials, including cold starts. They exclude incomplete and failed trials and do not measure GPU busy cycles. The full history enables tracking time to feedback, regression frequency and GPU consumption. Report latency excludes model startup, checks and warmups.
 
 ## Tests and CI
 
 ```sh
-python3 -B -m unittest discover -s tests -v
+(cd spark-qual && python3 -B -m unittest discover -s tests -v)
 ```
 
-The hosted CI checks use only fixtures, an HTTP test server and short-lived subprocesses. The local hardware command is suitable for a trusted release runner using its exit status. Never run unreviewed pull-request code on a runner with lab SSH keys or Docker access.
+Hosted CI runs fixtures, a loopback HTTP test server, short-lived subprocesses and the isolated web container. The local hardware command is suitable for a trusted release runner using its exit status. Never run unreviewed pull-request code on a runner with lab SSH keys or Docker access.
 
 ## References
 

@@ -35,9 +35,12 @@ Expect `Chassis Power is off` on a fresh lab. To explore the dashboard, run `./l
 
 ## Physical Spark experiments
 
-[SparkQual](spark-qual/README.md) compares vLLM configurations on both physical GPUs. [SparkDeploy](spark-deploy/README.md) exercises signed routing changes on two isolated Go services. Each tool has its own approval and rollback history. Both demos run locally with Python 3.10+.
+[SparkQual](spark-qual/README.md) compares vLLM configurations on both GB10 GPUs. [SparkDeploy](spark-deploy/README.md) rolls out signed routing policies to two isolated Go services. A qualification pass covers only the measured inference configuration. Start with these offline commands using Python 3.10+.
 
 ```sh
-./spark-qual/qualify demo
-./spark-deploy/deploy demo --drill   # expected exit 1 after rollback
+./labctl qualify demo --json
+./labctl rollout plan --json
+./labctl rollout demo --drill --json   # expected exit 1 after rollback
 ```
+
+[Check lab readiness](docs/operations.md#physical-spark-experiments) before using the physical hosts. `./labctl deploy` still provisions guests through Ironic.
