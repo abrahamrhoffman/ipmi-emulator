@@ -205,12 +205,13 @@ def _replay(data):
     if work:
         items.extend([("Requests per run", work.get("requests")), ("Concurrency", work.get("concurrency")),
                       ("Output limit", work.get("max_tokens"))])
-    executable = 'python3 "$HOME/Downloads/SparkQual.pyz"' if PORTABLE else 'python3 -m sparkqual'
+    executable = 'python3 "$HOME/Downloads/SparkQual.pyz"' if PORTABLE else './labctl qualify'
     command = executable + ' replay ' + shlex.quote(str(data["run_id"]))
     if data.get('mode') == 'live':
         command += ' --live'
     return "<dl>" + "".join(f'<dt>{k}</dt><dd>{_html(v)}</dd>' for k, v in items if v is not None) + (
-        f"</dl><pre><code>{_html(command)}</code></pre>")
+        "</dl><p>Replay from the lab repository root. Include any custom results directory "
+        f"or lab root used for this run.</p><pre><code>{_html(command)}</code></pre>")
 
 
 def render(report: dict, history: list[dict]) -> str:

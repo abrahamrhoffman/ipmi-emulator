@@ -119,12 +119,25 @@ class WorkerTest(unittest.TestCase):
         return self.send("bootstrap", files=self.files)
 
     def test_doctor_read_only_and_no_raw_identifier(self):
-        with patch("platform.machine", return_value="aarch64"), patch.object(
-            Path, "read_text", return_value="2" * 32 + "\n"
-        ):
-            self.assertEqual(self.send("doctor", ci=False), dict(
-                machine=w.sha("2" * 32), arch="aarch64", docker="fixture"))
-        self.assertEqual([a[0] for a in self.docker.calls], ["info"])
+        other = self.make_key(self.key.with_name("peer"))
+        def identity(key):
+            with patch("platform.machine", return_value="aarch64"), patch.object(
+                Path, "read_text", side_effect=["2" * 32, key]
+            ):
+                result = self.send("doctor", ci=False)
+            self.assertEqual(result["arch"], "aarch64")
+            self.assertEqual(result["docker"], "fixture")
+            self.assertRegex(result["machine"], r"^[a-f0-9]{64}$")
+            self.assertNotIn(key.split()[1], json.dumps(result))
+            return result["machine"]
+
+        # Two hosts cloned with the same machine ID still have distinct SSH keys.
+        first = identity(self.public)
+        self.assertNotEqual(first, identity(other))
+        self.assertEqual(first, identity(" ".join(self.public.split()[:2]) + " different comment"))
+        with self.assertRaises(w.Rejected):
+            identity("ssh-ed25519 invalid-key")
+        self.assertEqual([a[0] for a in self.docker.calls], ["info"] * 3)
         self.assertFalse(self.root.exists())
 
     def test_unknown_targets_wrong_arch_and_modified_bundle(self):

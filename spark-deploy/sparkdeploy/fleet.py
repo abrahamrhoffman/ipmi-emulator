@@ -4,14 +4,14 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import re
 import shlex
 import subprocess
 import sys
 import tempfile
 
+from .lab import HOSTS as NODES, inventory, lab_check as lab_guard
+
 HERE = Path(__file__).resolve().parent
-NODES = ("spark0", "spark1")
 CONTEXT = {k: (HERE.parent / "service" / k).read_text() for k in ("main.go", "Dockerfile", "go.mod")}
 
 
@@ -32,37 +32,6 @@ def write(path, text):
         f.flush()
         os.fsync(f.fileno())
     os.replace(f.name, path)
-
-
-def inventory(lab):
-    if not (lab / "labctl").is_file():
-        raise ValueError("Start in the IPMI checkout containing labctl, or set --lab-root")
-    path = lab / ".lab-hosts"
-    names = path.read_text().splitlines() if path.exists() else list(NODES)
-    if (len(names) != 2 or len(set(names)) != 2 or
-            not all(re.fullmatch(r"(?:[\w.][\w.-]*@)?[\w][\w.-]*", v) for v in names)):
-        raise ValueError("expected two distinct SSH destinations in .lab-hosts")
-    return dict(zip(NODES, names))
-
-
-def lab_guard(lab):
-    def query(name):
-        p = subprocess.run([str(lab / "labctl"), name], cwd=lab, capture_output=True,
-                           stdin=subprocess.DEVNULL, timeout=90)
-        if p.returncode:
-            raise RuntimeError("check ./labctl " + name + " before deploying")
-        return json.loads(p.stdout)
-    nodes = query("status")
-    if not isinstance(nodes, dict) or len(nodes) != 2:
-        raise ValueError("expected two lab nodes")
-    for n in nodes.values():
-        ironic = n.get("ironic") or {}
-        if n.get("online") is not True or ironic.get("maintenance") or ironic.get("target_provision_state"):
-            raise RuntimeError("IPMI lab offline, in maintenance, or provisioning")
-    jobs = query("jobs")
-    if not isinstance(jobs, list) or any(j.get("state") not in
-            ("completed", "succeeded", "success", "failed", "interrupted", "done", "error", "cancelled") for j in jobs):
-        raise RuntimeError("IPMI job active or unknown job status")
 
 
 def tool(args, stdin=""):

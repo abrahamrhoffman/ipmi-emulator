@@ -4,7 +4,7 @@ import hashlib
 import zipfile
 
 ROOT = Path(__file__).resolve().parent
-FILES = ["sparkdeploy/" + f for f in ("__init__.py", "__main__.py", "fleet.py", "engine.py",
+FILES = ["sparkdeploy/" + f for f in ("__init__.py", "__main__.py", "fleet.py", "lab.py", "engine.py",
          "report.py", "worker.py", "default.json")] + ["service/main.go", "service/go.mod", "service/Dockerfile"]
 LOADER = '''import os, runpy, sys, tempfile, zipfile
 if sys.version_info < (3,10):

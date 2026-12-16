@@ -36,7 +36,7 @@ def source_revision():
         def git(*args):
             return subprocess.check_output(["git", *args], cwd=ROOT, text=True,
                                            stderr=subprocess.DEVNULL).strip()
-        if git("status", "--porcelain", "--", "build.py", "sparkqual"):
+        if git("status", "--porcelain", "--", "build.py", "sparkqual", "../spark_lab.py"):
             return None
         return git("rev-parse", "HEAD")
     except (OSError, subprocess.CalledProcessError):

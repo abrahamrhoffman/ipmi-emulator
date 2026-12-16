@@ -1,72 +1,28 @@
 """Two persistent SSH sessions using the IPMI lab's existing host inventory."""
 import json
 import os
-import re
 import select
 import shlex
 import subprocess
 import time
 from pathlib import Path
 
-HOSTS = ("spark0", "spark1")
+from .lab import HOSTS, inventory as targets, lab_check
+
 HERE = Path(__file__).resolve().parent
 SSH = ["ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=12",
        "-o", "StrictHostKeyChecking=yes", "-o", "ServerAliveInterval=30",
        "-o", "ServerAliveCountMax=3"]
 
 
-def targets(lab):
-    path = lab / ".lab-hosts"
-    values = path.read_text().splitlines() if path.is_file() else list(HOSTS)
-    if (len(set(values)) != 2 or len(values) != 2 or
-            not all(re.fullmatch(r"(?:[\w.][\w.-]*@)?[\w][\w.-]*", v) for v in values)):
-        raise ValueError("expected two distinct SSH destinations in .lab-hosts")
-    return dict(zip(HOSTS, values))
-
-
-def lab_check(lab, verify):
-    """Request non-mutating IPMI checks. Keep potentially sensitive output local."""
-    ctl = lab / "labctl"
-    if not ctl.is_file():
-        if verify:
-            raise RuntimeError("--verify-lab needs a checkout containing labctl")
-        return []
-    commands = [["status"], ["jobs"]]
-    if verify:
-        commands.append(["test", "all"])
-    done = []
-    for args in commands:
-        label = "labctl " + " ".join(args)
-        proc = subprocess.run([str(ctl), *args], cwd=lab, timeout=420,
-                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                              stderr=subprocess.DEVNULL)
-        if proc.returncode:
-            raise RuntimeError(f"{label} failed; inspect it in your lab checkout before continuing")
-        if args[0] == "jobs":
-            jobs = json.loads(proc.stdout)
-            if not isinstance(jobs, list) or not all(isinstance(j, dict) and "state" in j for j in jobs):
-                raise RuntimeError("unrecognized lab job list")
-            if any(j["state"] in ("running", "queued", "pending") for j in jobs):
-                raise RuntimeError("an IPMI lab job is active; wait for it to finish")
-        if args[0] == "status":
-            status = json.loads(proc.stdout)
-            if not isinstance(status, dict) or len(status) != 2:
-                raise RuntimeError("expected two IPMI lab nodes")
-            for node in status.values():
-                if not isinstance(node, dict) or node.get("online") is not True:
-                    raise RuntimeError("an IPMI worker is offline; inspect ./labctl status")
-                ironic = node.get("ironic") or {}
-                if ironic.get("target_provision_state") or ironic.get("maintenance"):
-                    raise RuntimeError("a lab node is provisioning or in maintenance")
-        done.append(label)
-    return done
-
-
 class Host:
     """A bounded, single-request-at-a-time pipe. One process owns one GPU lock."""
-    def __init__(self, target):
+    def __init__(self, target, *, doctor=False):
         bootstrap = "import json,sys;exec(json.loads(sys.stdin.readline()))"
-        self.cmd = SSH + [target, shlex.join(["python3", "-u", "-c", bootstrap])]
+        command = ["python3", "-I", "-B", "-u", "-c", bootstrap]
+        if doctor:
+            command.append("--doctor")
+        self.cmd = SSH + [target, shlex.join(command)]
         self.p = None
 
     def open(self):

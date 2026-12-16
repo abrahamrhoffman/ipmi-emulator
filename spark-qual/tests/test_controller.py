@@ -58,6 +58,12 @@ class TestCoordinator(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.lab = Path(tmp.name)
         self.base = self.lab / "results"
+        ctl = self.lab / "labctl"
+        ctl.write_text("""#!/bin/sh
+[ "$*" = "readiness" ] || exit 1
+echo '{"ready":true,"blockers":[]}'
+""")
+        ctl.chmod(0o755)
         FakeNode.override, FakeNode.sessions = "", []
         self.cfg = config.load(config.DEFAULT)
 
@@ -126,7 +132,7 @@ class TestCoordinator(unittest.TestCase):
 
     def test_explicit_wrong_lab_root_does_not_use_default_aliases(self):
         with patch("subprocess.Popen") as ssh:
-            for path in (self.lab, self.lab / "missing"):
+            for path in (self.base, self.lab / "missing"):
                 with self.assertRaisesRegex(ValueError, "labctl"):
                     cli(["run", "--live", "--lab-root", str(path), "--results", str(self.base)])
             ssh.assert_not_called()
@@ -138,17 +144,31 @@ class TestCoordinator(unittest.TestCase):
             (self.lab / ".lab-hosts").write_text(bad)
             with self.assertRaises(ValueError):
                 hosts.targets(self.lab)
-        (self.lab / "labctl").touch()
         def answer(x):
             return subprocess.CompletedProcess([], 0, stdout=json.dumps(x))
-        online = answer({h: {"online": True} for h in hosts.HOSTS})
-        with patch("subprocess.run", side_effect=[online, answer([{"state": "running"}])]):
-            with self.assertRaisesRegex(RuntimeError, "active"):
-                hosts.lab_check(self.lab, False)
-        with patch("subprocess.run", side_effect=[online, answer([]), answer({})]) as spy:
+        ready = {"ready": True, "blockers": []}
+        for bad in (None, [], {}, {"ready": True}, {"ready": 1, "blockers": []},
+                    {"ready": True, "blockers": ["private"]}, {"ready": False, "blockers": []}):
+            with patch("subprocess.run", return_value=answer(bad)):
+                with self.assertRaisesRegex(RuntimeError, "readiness") as exc:
+                    hosts.lab_check(self.lab, False)
+                self.assertNotIn("private", str(exc.exception))
+        guests = {name: {"ok": True} for name in ("node-arm-01", "node-x86-01")}
+        with patch("subprocess.run", side_effect=[answer(ready), answer(guests)]) as spy:
             self.assertEqual(hosts.lab_check(self.lab, True),
-                             ["labctl status", "labctl jobs", "labctl test all"])
+                             ["labctl readiness", "labctl test all"])
             self.assertTrue(all(x.kwargs["stderr"] == subprocess.DEVNULL for x in spy.call_args_list))
+        with patch("subprocess.run", side_effect=[answer(ready), answer({})]):
+            with self.assertRaisesRegex(RuntimeError, "both guests"):
+                hosts.lab_check(self.lab, True)
+
+    def test_readiness_change_between_trials_blocks_approval(self):
+        with patch.object(c, "lab_check", side_effect=[["labctl readiness"], [], RuntimeError("busy")]):
+            result = self.run_case(live=True)
+        self.assertEqual(result["gate"]["verdict"], "error")
+        self.assertEqual(len(result["rows"]), 2)
+        with self.assertRaises(ValueError):
+            c.record_decision(self.base, "promote", result["run_id"])
 
     def test_profile_rejects_untrusted_options(self):
         for key, bad in (("image", "--privileged"), ("image", "vllm:latest"),

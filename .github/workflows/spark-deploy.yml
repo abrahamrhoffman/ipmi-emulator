@@ -1,10 +1,20 @@
 name: SparkDeploy rollout checks
 on:
   push:
-    branches: ['feature/spark-deployment']
-    paths: ['spark-deploy/**', '.github/workflows/spark-deploy.yml']
+    branches: ['main', 'feature/spark-deployment', 'feature/spark-qualification', 'integration/**']
+    paths: &paths
+      - 'spark-deploy/**'
+      - '.github/workflows/spark-deploy.yml'
+      - 'labctl'
+      - 'spark_lab.py'
+      - 'config/**'
+      - 'scripts/**'
+      - 'src/lab/**'
+      - 'tests/launcher_smoke.py'
+      - 'tests/spark_smoke.py'
+      - 'tests/test_readiness.py'
   pull_request:
-    paths: ['spark-deploy/**', '.github/workflows/spark-deploy.yml']
+    paths: *paths
   workflow_dispatch:
 
 permissions:

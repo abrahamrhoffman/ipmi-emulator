@@ -1,6 +1,7 @@
 """Paired trials, physical host checks and replayable evidence."""
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
+from pathlib import Path
 import copy
 import json
 import os
@@ -31,7 +32,9 @@ def run_path(base, run_id):
 
 def read_report(base, run_id):
     obj = json.loads((run_path(base, run_id) / "run.json").read_text())
-    checksum = obj.pop("checksum")
+    if not isinstance(obj, dict):
+        raise ValueError("invalid saved evidence")
+    checksum = obj.pop("checksum", None)
     if digest(obj) != checksum or obj["run_id"] != run_id:
         raise ValueError("the saved evidence has changed")
     return obj
@@ -133,10 +136,10 @@ def verify_row(row, config, expected_image=None):
 
 
 def doctor(lab, verify=False):
-    nodes = {h: Host(v) for h, v in targets(lab).items()}
+    nodes = {h: Host(v, doctor=True) for h, v in targets(lab).items()}
     try:
         info, checks = preflight(nodes, lab, verify)
-        print("Lab commands:", ", ".join(checks) or "standalone")
+        print("Lab commands:", ", ".join(checks))
         print("Both physical Sparks available. No images pulled or workloads launched.")
         return info
     finally:
@@ -150,7 +153,7 @@ def revision():
         return REVISION
     try:
         return subprocess.check_output(["git", "rev-parse", "HEAD"], stderr=subprocess.DEVNULL,
-                                       timeout=5, text=True).strip()
+                                       timeout=5, text=True, cwd=Path(__file__).parent).strip()
     except (OSError, subprocess.SubprocessError):
         return None
 
@@ -197,6 +200,8 @@ def run(config, base, lab, *, live=False, scenario="healthy", verify=False,
             for phase in range(2):
                 variants = order(i, phase)
                 if live:
+                    # A pull or a previous server launch can take many minutes.
+                    lab_check(lab)
                     print(f"Round {i + 1}/{rounds} • " +
                           "  ".join(f"{h} {v}" for h, v in variants.items()), flush=True)
                     rows = parallel(nodes, lambda h, node: node.trial(variants[h]))
@@ -216,6 +221,8 @@ def run(config, base, lab, *, live=False, scenario="healthy", verify=False,
                               f"TTFT {row['ttft_ms']:.1f} ms, correct={row['correct']}", flush=True)
             if i == 0:
                 result["feedback_s"] = time.monotonic() - start
+        if live:
+            lab_check(lab)
         result["gate"] = gate.evaluate(result["rows"], spec["policy"], rounds)
     except (Exception, KeyboardInterrupt) as exc:
         aborted = True

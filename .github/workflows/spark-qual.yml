@@ -1,15 +1,26 @@
 name: SparkQual CPU checks
 
 on:
-  pull_request:
-    paths:
-      - 'spark-qual/**'
-      - '.github/workflows/spark-qual.yml'
   push:
-    branches: ['feature/spark-qualification']
-    paths:
+    branches: ['main', 'feature/spark-deployment', 'feature/spark-qualification', 'integration/**']
+    paths: &paths
       - 'spark-qual/**'
+      - 'spark-deploy/**'
       - '.github/workflows/spark-qual.yml'
+      - 'labctl'
+      - 'spark_lab.py'
+      - 'config/**'
+      - 'scripts/**'
+      - 'deploy/web/**'
+      - 'deploy/accelerators/**'
+      - 'src/lab/**'
+      - 'tests/launcher_smoke.py'
+      - 'tests/spark_smoke.py'
+      - 'tests/test_readiness.py'
+      - 'tests/test_controller.py'
+      - 'tests/test_cli.py'
+  pull_request:
+    paths: *paths
   workflow_dispatch:
 
 permissions:
@@ -18,13 +29,15 @@ permissions:
 jobs:
   cpu-tests:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
       - name: Check existing IPMI launcher and socket handling
         run: python3 -B tests/launcher_smoke.py
+      - name: Exercise both Spark tools through labctl offline
+        run: python3 -B tests/spark_smoke.py
       - name: Exercise streaming, scheduling, replay and policy
         working-directory: spark-qual
         run: |
@@ -35,3 +48,10 @@ jobs:
           status=0
           ./qualify demo --scenario regression || status=$?
           test "$status" -eq 1
+      - name: Verify controller readiness, job checks and CLI responses
+        run: |
+          docker build -t ipmilab-web:ci deploy/web
+          docker run --rm --network none --cap-drop ALL --read-only --tmpfs /tmp \
+            -v "$PWD/src:/project/src:ro" -v "$PWD/tests:/project/tests:ro" \
+            -w /project/tests -e PYTHONPATH=/project/src ipmilab-web:ci \
+            python3 -B -m unittest -v test_readiness test_controller test_cli

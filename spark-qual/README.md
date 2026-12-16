@@ -92,6 +92,20 @@ The defaults are illustrative thresholds. Correctness failures on the candidate 
 | 2 | Inconclusive, including a clean one-pair smoke check. CLI syntax errors also exit 2 |
 | 3 | Infrastructure, configuration or replay error |
 
+## Machine-readable results
+
+From the repository root, append `--json` to any SparkQual command. Progress goes to stderr. The command writes one JSON document to stdout. These examples work offline.
+
+```sh
+./labctl qualify demo --json
+./labctl qualify status RUN_ID --json
+./labctl qualify replay RUN_ID --json
+```
+
+Use the `run_id` printed by the first command in place of `RUN_ID`. If you used `--results`, specify the same directory for each command. `status` checks the saved run's ID and checksum without contacting the Sparks. A successful read exits 0 even for a failed experiment. Check `verdict` for the original outcome.
+
+Runs, replays and status queries return `run_id`, `mode`, `smoke`, `replay_of`, `verdict`, `report`, `reason_count` and up to eight `reasons` of 256 characters each. The local report contains the full details. `doctor` reports readiness and host aliases. `promote` and `rollback` identify the locally approved run and set `local_only` to true. Command failures before a run is available return an `error` field. CLI syntax errors print usage to stderr.
+
 ## Developer feedback and replay
 
 Each completed run writes a timestamped directory in `results/`. Open `report.html` to see uncertainty, per-host comparisons, incorrect answers, prior runs and a replay command. `profile.json` records the actual inputs. `environment.json` records hardware and image identities after setup. `trials.jsonl` accumulates completed trials. `run.json` includes results, per-request samples, timing, package versions and an integrity checksum. Failures before setup may have only a profile and an error report.

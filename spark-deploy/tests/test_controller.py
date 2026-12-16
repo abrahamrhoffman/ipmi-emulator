@@ -172,11 +172,10 @@ class TestRollout(unittest.TestCase):
         self.assertEqual(fleet.hosts["spark0"], "a@host-a")
         def reply(obj):
             return subprocess.CompletedProcess([], 0, stdout=pack(obj))
-        online = reply({k: {"online": True} for k in NODES})
-        with patch("subprocess.run", side_effect=[online, reply([{"state": "running"}])]):
-            with self.assertRaisesRegex(RuntimeError, "active"):
+        with patch("subprocess.run", return_value=reply({"ready": False, "blockers": ["busy"]})):
+            with self.assertRaisesRegex(RuntimeError, "readiness"):
                 lab_guard(self.home)
-        with patch("subprocess.run", side_effect=[online, reply([])]), patch.object(
+        with patch("subprocess.run", return_value=reply({"ready": True, "blockers": []})), patch.object(
                 fleet, "rpc", return_value={"machine": "same-machine"}):
             with self.assertRaisesRegex(RuntimeError, "distinct"):
                 fleet.doctor()

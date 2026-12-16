@@ -28,13 +28,13 @@ HEALTH = ("import urllib.request; "
 
 
 def capture(*args, data=None, timeout=45, check=True):
-    p = subprocess.run(args, input=data if data is not None else "", text=True,
-                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout)
+    try:
+        p = subprocess.run(args, input=data if data is not None else "", text=True,
+                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired):
+        raise RuntimeError(f"{' '.join(args[:2])} unavailable or timed out") from None
     if check and p.returncode:
-        reason = p.stderr.strip() or p.stdout.strip() or f"exit {p.returncode}"
-        raise RuntimeError(f"{' '.join(args[:2])}: {reason[-480:]}")
-    if args[:2] == ("docker", "logs"):
-        return (p.stdout + p.stderr).strip() if p.returncode == 0 else ""
+        raise RuntimeError(f"{' '.join(args[:2])} failed (exit {p.returncode})")
     return p.stdout.strip() if p.returncode == 0 else ""
 
 
@@ -91,7 +91,7 @@ def inspect_host():
     info = gpu_info()
     info["kernel"] = platform.release()
     info["docker"] = capture("docker", "info", "--format", "{{.ServerVersion}}")
-    info["cached_free_gib"] = round(shutil.disk_usage(ROOT).free / GIB, 2)
+    info["cached_free_gib"] = round(shutil.disk_usage(ROOT if ROOT.exists() else ROOT.parent).free / GIB, 2)
     if capture("docker", "ps", "-aq", "--filter", "label=" + LABEL):
         raise RuntimeError("an earlier SparkQual container remains; inspect it before retrying")
     info["ram_free_gib"] = available()
@@ -209,9 +209,6 @@ print(json.dumps(result, allow_nan=False))
         row = json.loads(raw)
         row.update(startup_s=startup, before=before, after=telemetry(),
                    ram_free_gib=free, image_id=image_id, argv=cmd[2:])
-    except Exception as exc:
-        logs = capture("docker", "logs", "--tail", "8", name, check=False)
-        raise RuntimeError(f"{exc} {logs[-500:]}") from exc
     finally:
         # A create failure can leave a stopped container. Only ever remove our
         # randomly named instance, even on timeout, interruption or disconnect.
@@ -231,6 +228,9 @@ def emit(data):
 
 def main():
     os.umask(0o077)
+    if sys.argv[1:] == ["--doctor"]:
+        emit(inspect_host())
+        return
     ROOT.mkdir(parents=True, exist_ok=True)
     lock = (ROOT / "active.lock").open("a")
     try:

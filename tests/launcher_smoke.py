@@ -14,6 +14,7 @@ import tempfile
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 
 
 def deployments():
@@ -45,6 +46,24 @@ def deployments():
             launcher.main(["install-guest-tools", "node-arm-01"])
         assert calls == [("install-guest-tools", "node-arm-01")]
     print("Launcher verified deployment order, JSON results and standalone guest installation")
+    with patch.object(launcher, "remote") as remote_call, patch.object(launcher, "run") as fallback:
+        launcher.main(["readiness"])
+        remote_call.assert_called_once_with(0, "app", "readiness", stderr=subprocess.PIPE)
+        fallback.assert_not_called()
+        for code, detail in ((2, b"invalid choice: 'readiness'"), (1, b"HTTP 404 readiness: Not Found")):
+            remote_call.side_effect = subprocess.CalledProcessError(code, ["ssh"], stderr=detail)
+            launcher.main(["readiness"])
+            assert fallback.call_args.kwargs["input"] == (ROOT / "src/lab/readiness.py").read_bytes()
+        assert fallback.call_count == 2
+        remote_call.side_effect = subprocess.CalledProcessError(1, ["ssh"], stderr=b"HTTP 403 readiness:")
+        with patch.object(sys, "stderr", io.TextIOWrapper(io.BytesIO())):
+            try:
+                launcher.main(["readiness"])
+                raise AssertionError("An authorization failure must stop the probe")
+            except subprocess.CalledProcessError:
+                pass
+        assert fallback.call_count == 2
+    print("Launcher uses the read-only compatibility probe only for older controllers")
 
 
 async def sockets(home):

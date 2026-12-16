@@ -10,6 +10,7 @@ import sys
 
 from .engine import Controller, Journal, manifest
 from .fleet import Demo, Fleet, NODES, HERE, pack, sha
+from .lab import experiment_lock
 
 
 def parse(argv):
@@ -25,7 +26,7 @@ def parse(argv):
         ("resume", "reconcile the last checkpoint and continue"),
         ("rollback", "restore and verify baseline on each target"),
         ("remove", "remove only the lab routing containers after rollback")):
-        q = commands.add_parser(name, help=help_text)
+        q = commands.add_parser(name, help=help_text, allow_abbrev=False)
         if name not in ("plan", "demo"):
             g = q.add_mutually_exclusive_group(required=True)
             for mode in ("live", "docker", "demo"):
@@ -68,6 +69,8 @@ def execute(a):
     if action == "doctor":
         checked = connect().doctor()
         return dict(mode=mode, ready=True, hosts=list(checked)), 0
+    if mode == "live" and action == "run" and root.resolve().is_relative_to(a.lab_root.resolve()):
+        raise ValueError("Keep the signing key outside the lab checkout. Choose another --home.")
     db = Journal(root)
     try:
         if action == "pause":
@@ -83,7 +86,8 @@ def execute(a):
             if not a.json and kind not in ("intent", "probe"):
                 print(" ".join(filter(None, (h, message))), file=sys.stderr, flush=True)
 
-        with db.lock():
+        # A safety rollback must stay available during an independent experiment.
+        with db.lock(), experiment_lock(mode == "live" and action != "rollback"):
             fleet = connect()
             c = Controller(db, fleet, mode, progress)
             if action in ("demo", "run"):

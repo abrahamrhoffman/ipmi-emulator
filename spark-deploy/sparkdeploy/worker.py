@@ -51,9 +51,17 @@ def command(*args, stdin="", timeout=30):
     return p.stdout.strip()
 
 
-def doctor():
+def doctor(ci):
     machine = Path("/etc/machine-id").read_text().strip()
     require(re.fullmatch("[0-9a-f]{32}", machine), "invalid Linux machine ID")
+    if not ci:
+        # These Sparks share a Linux machine ID. Bind the target to its existing
+        # SSH host key as well, independent of the login alias and Docker state.
+        try:
+            public = Path("/etc/ssh/ssh_host_ed25519_key.pub").read_text()
+        except OSError:
+            raise Rejected("cannot read the Ed25519 SSH host public key") from None
+        machine = canonical([machine, pinned_key(public)])
     require(shutil.which("ssh-keygen"), "ssh-keygen required for release verification")
     docker = command("docker", "info", "--format", "{{.ServerVersion}}")
     require(docker, "Docker daemon unavailable")
@@ -65,7 +73,10 @@ def pinned_key(raw):
             "expected one public key")
     parts = raw.split()
     require(len(parts) >= 2 and parts[0] == "ssh-ed25519", "expected Ed25519 public key")
-    blob = base64.b64decode(parts[1], validate=True)
+    try:
+        blob = base64.b64decode(parts[1], validate=True)
+    except ValueError:
+        raise Rejected("invalid Ed25519 public key") from None
     require(len(blob) == 51 and blob.startswith(b"\x00\x00\x00\x0bssh-ed25519\x00\x00\x00\x20"),
             "invalid Ed25519 public key")
     return " ".join(parts[:2])
@@ -222,7 +233,7 @@ def handle(msg):
     require(platform.system() == "Linux" and (ci or platform.machine() in ("aarch64", "arm64")),
             "physical mode requires Linux ARM64")
     if op == "doctor":
-        return doctor()
+        return doctor(ci)
     scope = "ci" if ci else "live"
     root = ROOT / scope / node
     if op == "remove" and not (root / "state.json").exists():

@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from sparkqual import worker
+from sparkqual.worker import capture
 
 
 CID = "a" * 64
@@ -35,6 +36,23 @@ class WorkerTest(unittest.TestCase):
         replacement = patch.object(*args, **kwargs)
         self.addCleanup(replacement.stop)
         return replacement.start()
+
+    def test_doctor_reads_only_and_does_not_create_worker_state(self):
+        with patch.object(worker, "ROOT", self.root / "unused"), \
+                patch.object(worker.sys, "argv", ["-c", "--doctor"]), \
+                patch.object(worker, "inspect_host", return_value={"gpu": "GB10"}), \
+                patch.object(worker, "emit") as emit:
+            worker.main()
+        emit.assert_called_once_with({"gpu": "GB10"})
+        self.assertFalse(list(self.root.iterdir()))
+
+    def test_docker_diagnostics_are_not_saved_in_reports(self):
+        # Exercise capture itself, not the Docker stub installed for worker tests.
+        with patch.object(worker.subprocess, "run", return_value=SimpleNamespace(
+                stdout="private", stderr="private", returncode=1)):
+            with self.assertRaisesRegex(RuntimeError, "docker pull failed") as exc:
+                capture("docker", "pull", REF)
+        self.assertNotIn("private", str(exc.exception))
 
     def test_variants_use_only_private_inference_container(self):
         commands = []

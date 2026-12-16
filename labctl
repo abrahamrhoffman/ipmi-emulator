@@ -2,7 +2,7 @@
 """Manage the two Spark hosts over SSH. Docker runs only on the Sparks."""
 import concurrent.futures
 import json
-import re
+import os
 from pathlib import Path
 import shlex
 import shutil
@@ -11,10 +11,13 @@ import sys
 import webbrowser
 
 ROOT = Path(__file__).resolve().parent
-HOST_FILE = ROOT / ".lab-hosts"
-HOSTS = tuple(HOST_FILE.read_text().splitlines()) if HOST_FILE.exists() else ("spark0", "spark1")
-if len(HOSTS) != 2 or not all(re.fullmatch(r"(?:[\w.][\w.-]*@)?[\w][\w.-]*", host) for host in HOSTS):
-    raise SystemExit("Expected two SSH targets in .lab-hosts, one per line (spark0, then spark1).")
+sys.dont_write_bytecode = True
+from spark_lab import inventory
+
+try:
+    HOSTS = tuple(inventory(ROOT).values())
+except ValueError as exc:
+    raise SystemExit(str(exc)) from None
 CONFIGS = ("config/arm.env", "config/x86.env")
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=12", "-o", "ServerAliveInterval=30"]
 CONFIRM = "destroy ipmilab on both Sparks"
@@ -27,6 +30,9 @@ USAGE = """Usage: ./labctl COMMAND [arguments]
                           --deploy also provisions the two guests through Ironic
   status [NODE|all]       Query current Ironic, worker and guest channel state
   hosts | jobs            Show host capacity or recent controller jobs
+  readiness               Check fresh worker and Ironic state and all outstanding jobs
+  qualify COMMAND ...     Compare vLLM on both GPUs or run a local demo (Python 3.10+)
+  rollout COMMAND ...     Stage signed Go routing policies or simulate them (Python 3.10+)
   bmc | sensors | inventory | events | history NODE|all   Query node details
   dashboard               Print the HTTPS URL and open it in an interactive session
   ca                      Write the public dashboard CA certificate to stdout
@@ -71,12 +77,12 @@ def node_index(name):
     raise SystemExit(f"Unknown node {name!r}. Use node-arm-01 or node-x86-01.")
 
 
-def remote(index, *arguments, tty=False, stdout=None):
+def remote(index, *arguments, tty=False, stdout=None, stderr=None):
     cmd = ["ipmi-emulator/source/scripts/remote", *arguments]
     # Let ipmitool see its own ~. escape, so it can close the SOL session.
     options = ["-tt", "-e", "none"] if tty else ["-T"]
     return run([*SSH, *options, HOSTS[index], shlex.join(cmd)],
-               stdin=None if tty else subprocess.DEVNULL, stdout=stdout)
+               stdin=None if tty else subprocess.DEVNULL, stdout=stdout, stderr=stderr)
 
 
 def both(func, *args):
@@ -92,6 +98,23 @@ def doctor(index):
     cmd = shlex.join(["bash", "-s", "--", "doctor", str(index), config["IPMI_ADDRESS"],
                       config["IPMI_PORT"]])
     run([*SSH, "-T", HOSTS[index], cmd], input=(ROOT / "scripts/remote").read_bytes())
+
+
+def readiness():
+    try:
+        remote(0, "app", "readiness", stderr=subprocess.PIPE)
+    except subprocess.CalledProcessError as exc:
+        # The original web CLI predates readiness. During a rolling update the
+        # bind-mounted CLI can also be newer than the running API process.
+        error = exc.stderr or b""
+        old_cli = exc.returncode == 2 and b"invalid choice: 'readiness'" in error
+        old_api = exc.returncode == 1 and b"HTTP 404 readiness:" in error
+        if not (old_cli or old_api):
+            sys.stderr.buffer.write(error)
+            raise
+        # As with doctor, run the probe from stdin without syncing bind mounts.
+        cmd = "ipmi-emulator/source/scripts/compose exec -T web python3 -B -"
+        run([*SSH, "-T", HOSTS[0], cmd], input=(ROOT / "src/lab/readiness.py").read_bytes())
 
 
 def sync(index):
@@ -149,7 +172,18 @@ def main(args):
         print(USAGE)
         return
     command, *rest = args
-    if command in ("doctor", "sync", "build", "down", "destroy", "credentials",
+    if command in ("qualify", "rollout"):
+        if sys.version_info < (3, 10):
+            raise SystemExit(f"{command} requires Python 3.10 or newer")
+        entry = ROOT / ("spark-qual/qualify" if command == "qualify" else "spark-deploy/deploy")
+        # Keep caller-relative paths and the tool's exit status. SparkDeploy normally
+        # uses the working directory for inventory, even when invoked from elsewhere.
+        if (command == "rollout" and rest and
+                rest[0] in ("doctor", "run", "resume", "rollback", "remove") and
+                not any(arg.split("=", 1)[0] == "--lab-root" for arg in rest)):
+            rest.extend(["--lab-root", str(ROOT)])
+        os.execv(sys.executable, [sys.executable, "-B", str(entry), *(rest or ["--help"])])
+    if command in ("doctor", "sync", "build", "down", "destroy", "credentials", "readiness",
                    "dashboard", "ca") and rest:
         raise SystemExit(f"{command} takes no arguments")
     if command in ("doctor", "sync", "build", "up"):
@@ -175,6 +209,8 @@ def main(args):
         if rest:
             guest_tools("all", deploy=True)
         print(DASHBOARD)
+    elif command == "readiness":
+        readiness()
     elif command == "dashboard":
         print(DASHBOARD, flush=True)
         if sys.stdout.isatty():
