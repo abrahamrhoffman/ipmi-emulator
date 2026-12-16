@@ -19,6 +19,7 @@ from fastapi import FastAPI, HTTPException, Request, WebSocket
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from . import readiness
 from .controller import NODES, PROVISION, READ, execute, ipmi, ipmi_command, snapshot, worker
 
 WEB = Path(__file__).parent / "web"
@@ -137,6 +138,11 @@ def dashboard(request: Request):
 @app.get("/api/v1/nodes")
 def nodes(fresh: bool = False):
     return snapshot() if fresh or not latest else latest
+
+
+@app.get("/api/v1/readiness")
+def lab_readiness():
+    return readiness.check()
 
 
 @app.get("/api/v1/hosts")

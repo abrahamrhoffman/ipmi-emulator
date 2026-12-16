@@ -37,7 +37,7 @@ ROOT = "https://127.0.0.1:8443/api/v1/"
 def arguments(argv):
     parser = argparse.ArgumentParser(prog="./labctl")
     commands = parser.add_subparsers(dest="command", required=True)
-    for cmd in ("hosts", "jobs"):
+    for cmd in ("hosts", "jobs", "readiness"):
         commands.add_parser(cmd)
     for cmd in ("status", "test", *PROVISION, *READ, "history", "workload", "fault"):
         sub = commands.add_parser(cmd)
@@ -193,7 +193,7 @@ def verify_guest(client, node):
 
 def execute(client, args):
     op = args.command
-    if op in ("hosts", "jobs"):
+    if op in ("hosts", "jobs", "readiness"):
         return api(client, op)
     names = tuple(NODES) if args.node == "all" else (args.node,)
     if op in ("status", "test"):

@@ -82,13 +82,38 @@ function progress(n){
   const p=n.ironic||{};
   return entries({'Provisioning state':p.provision_state,'Target':p.target_provision_state||'—','Last inspection':p.inspection_finished_at||'—','Last firmware boot':n.last_boot||'—','Next boot flags':n.boot||'—'})+(p.last_error?pre(p.last_error):'');
 }
+function readinessPanel(){
+  return '<section class="panel cols readiness"><div><h3>Lab readiness</h3>'+
+    '<p>This snapshot checks both workers, Ironic and all lab jobs. It does not reserve the Sparks.</p>'+
+    '<div class="form">'+button('Check readiness','checkReadiness')+'<span id="readinessState" role="status"></span></div>'+
+    '<div id="blockers"></div></div>'+
+    '<div><h3>Physical host checks</h3><p>Run the command for your tool from the lab checkout on your Mac.</p>'+
+    '<div class="row">SparkQual <code>./labctl qualify doctor</code></div>'+
+    '<div class="row">SparkDeploy <code>./labctl rollout doctor --live</code></div></div></section>';
+}
+async function checkReadiness(){
+  const check=$('checkReadiness'), state=$('readinessState'), reasons=$('blockers');
+  check.disabled=true;state.textContent='Checking…';reasons.textContent='';
+  try{
+    const {ready,blockers}=await call('/readiness');
+    if(!check.isConnected)return;
+    if(!Array.isArray(blockers)||blockers.some(b=>typeof b!=='string')||ready!==(blockers.length===0))throw Error();
+    state.innerHTML=pill(ready?'Ready':'Blocked',ready?'good':'warn')+' &nbsp; '+esc(new Date().toLocaleTimeString());
+    if(blockers.length)reasons.innerHTML='<ul>'+blockers.map(b=>'<li>'+esc(b)+'</li>').join('')+'</ul>';
+  }catch{
+    state.innerHTML=pill('Check unavailable','bad');
+  }finally{
+    check.disabled=false;
+  }
+}
 function tab(v){
   ws?.close(); terminal?.dispose(); terminal=null; ws=null;
   view=v;historyTime=0;notify('');$('detail').innerHTML='';update();
   const n=node(), root=endpoint(), d=$('detail');
   if (v==='Overview') return;
   if (v==='Hosts'){
-    d.innerHTML='<div class="cols">'+nodes.map((m,i)=>panel('spark'+i,entries({'LAN address':m.ipmi_address,'Worker':m.online?'Connected':'Offline','Available RAM':m.online?Math.round(m.host.MemAvailable/1024)+' GiB':'—','Free storage':m.online?m.free_gib+' GiB':'—','Guest MAC':m.mac,'GPU comparison':m.accelerator?.cuda?'Enabled':'Disabled'}))).join('')+'</div>';
+    d.innerHTML=readinessPanel()+'<div class="cols">'+nodes.map((m,i)=>panel('spark'+i,entries({'LAN address':m.ipmi_address,'Worker':m.online?'Connected':'Offline','Available RAM':m.online?Math.round(m.host.MemAvailable/1024)+' GiB':'—','Free storage':m.online?m.free_gib+' GiB':'—','Guest MAC':m.mac,'GPU comparison':m.accelerator?.cuda?'Enabled':'Disabled'}))).join('')+'</div>';
+    $('checkReadiness').onclick=checkReadiness;
   } else if(v==='Provisioning'){
     d.innerHTML='<div class="cols">'+panel('Ironic','<div id="progress">'+progress(n)+'</div><div class="form">'+choices('stage',{enroll:'Enroll',inspect:'Inspect',provide:'Clean and provide',deploy:'Deploy Debian 13',verify:'Verify',undeploy:'Undeploy'})+button('Run','provision',true,!edit)+'</div>')+
       panel('Boot options','<p>Applies when the server next starts. Ironic sets its own boot target during provisioning.</p><div class="form">'+choices('target',{disk:'Local disk',pxe:'Network (iPXE)',none:'Clear override'})+choices('duration',{once:'Once',persistent:'Persistent'})+button('Set boot device','boot',false,!edit)+'</div>')+'</div>';

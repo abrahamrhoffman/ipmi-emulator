@@ -24,6 +24,7 @@ button:disabled,select:disabled{opacity:.48;cursor:default}
 nav button{background:none;padding:12px 0;border:0;border-radius:0;font-weight:500;color:#596c70;white-space:nowrap;border-bottom:3px solid transparent}
 nav button[aria-current=true]{color:var(--accent);border-bottom-color:var(--accent);font-weight:650}
 .cols{grid-template-columns:1.26fr 1fr;align-items:stretch}.panel{margin-bottom:18px;overflow:auto}.panel p{margin:6px 0 18px}.legend{display:flex;gap:17px;margin:15px 0;font-size:12px}
+.readiness{display:grid;overflow-wrap:anywhere}.readiness .form,.readiness .row:last-child,.readiness ul{margin-bottom:0}.readiness ul{padding-left:20px}
 .legend b:before{content:"";background:currentColor;display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}.chart{width:100%;margin:8px 0}
 table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}td,th{border-bottom:1px solid var(--sub);padding:10px 6px}th{font-size:12px;color:var(--muted);font-weight:500}tr:last-child td{border:0}td:first-child,th:first-child{padding-left:0}
 td:last-child,th:last-child{text-align:right}.form{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:18px 0}

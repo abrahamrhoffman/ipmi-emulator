@@ -5,7 +5,7 @@ cd "$LAB"
 export KVM_GID WORKER_REV WEB_REV TLS_REV
 KVM_GID="$(stat -c %g /dev/kvm)"
 WORKER_REV="$(sha256sum source/src/lab/worker.py | cut -d' ' -f1)"
-WEB_REV="$(sha256sum source/src/lab/{api,controller}.py | sha256sum | cut -d' ' -f1)"
+WEB_REV="$(sha256sum source/src/lab/{api,controller,readiness}.py | sha256sum | cut -d' ' -f1)"
 if [[ -f secrets/web/tls.crt ]]; then
     TLS_REV="$(sha256sum secrets/web/tls.crt | cut -d' ' -f1)"
 fi

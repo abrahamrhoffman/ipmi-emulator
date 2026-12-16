@@ -12,5 +12,6 @@ test_in() {
 test_in qemu tests/test_worker.py
 test_in web tests/test_cli.py
 test_in web tests/test_controller.py
+test_in web tests/test_readiness.py
 test_in ironic deploy/ironic/test_lab.py
 python3 -B tests/bmc_smoke.py

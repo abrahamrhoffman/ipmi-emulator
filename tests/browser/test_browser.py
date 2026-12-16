@@ -29,6 +29,23 @@ def select(page, name):
     page.get_by_role("button", name=name, exact=True).click()
 
 
+def readiness(page):
+    assert page.locator(".readiness code").all_text_contents() == [
+        "./labctl qualify doctor", "./labctl rollout doctor --live"
+    ]
+    assert page.locator("#readinessState").inner_text() == ""
+    with page.expect_response(BASE + "/api/v1/readiness", timeout=20000) as pending:
+        select(page, "Check readiness")
+    response = pending.value
+    assert response.request.method == "GET" and response.status == 200
+    result = response.json()
+    badge = page.locator("#readinessState .pill")
+    badge.wait_for()
+    assert badge.inner_text() == ("Ready" if result["ready"] else "Blocked")
+    assert page.locator("#blockers li").all_text_contents() == result["blockers"]
+    assert page.locator("#checkReadiness").is_enabled()
+
+
 def console(page):
     frames, sent = [], []
     page.on("websocket", lambda ws: ws.on("framesent", lambda data: sent.append(data)))
@@ -75,6 +92,8 @@ with sync_playwright() as p:
             assert "node-arm-01" in page.locator("#fru").inner_text()
         if tab == "Console" and os.getenv("TEST_SOL") == "1":
             console(page)
+        if tab == "Hosts":
+            readiness(page)
     page.locator('[data-node="1"]').click()
     assert "node-x86-01" in page.locator("#current").inner_text()
     page.set_viewport_size({"width": 390, "height": 844})
@@ -89,6 +108,10 @@ with sync_playwright() as p:
         assert page.locator("#inject").is_disabled()
         denied = ["faults", "undeploy"]
         if role == "viewer":
+            page.set_viewport_size({"width": 390, "height": 844})
+            select(page, "Hosts")
+            readiness(page)
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
             assert page.request.get(NODE + "/console").status == 403
             denied.append("terminal")
         for action in denied:

@@ -44,6 +44,8 @@ class Controller:
             return httpx.Response(200, json=self.nodes)
         if path in ("hosts", "jobs"):
             return httpx.Response(200, json=[])
+        if path == "readiness":
+            return httpx.Response(200, json={"ready": False, "blockers": ["Lab jobs unavailable"]})
         if path.startswith("jobs/"):
             if self.fail:
                 return httpx.Response(200, json={"state": "failed", "result": "Unavailable"})
@@ -141,6 +143,14 @@ class TestCli(unittest.TestCase):
         self.assertEqual(self.command("power", X86, "reset")[X86]["body"], {"action": "reset"})
         self.assertEqual(self.command("boot", ARM, "pxe", "--persistent")[ARM]["body"],
                          {"target": "pxe", "persistent": True})
+
+    def test_readiness_forwards_the_verdict_without_submitting_a_job(self):
+        self.assertEqual(self.command("readiness"),
+                         {"ready": False, "blockers": ["Lab jobs unavailable"]})
+        self.assertEqual([(r.method, r.url.path) for r in self.api.requests],
+                         [("GET", "/api/v1/readiness")])
+        with self.assertRaises(SystemExit):
+            self.command("readiness", "all")
 
     def test_failed_job_is_not_retried(self):
         self.api.fail = True
