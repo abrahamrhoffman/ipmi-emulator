@@ -12,7 +12,11 @@ permissions:
 
 jobs:
   rollout:
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     defaults:
       run:
@@ -36,4 +40,7 @@ jobs:
           CGO_ENABLED=0 GOARCH=arm64 GOOS=linux go build -trimpath -o "$RUNNER_TEMP/route-arm64" .
           file "$RUNNER_TEMP/route-arm64"
       - name: Two-container rollout and rollback on a disposable Linux runner
-        run: python3 -B tests/docker_acceptance.py
+        run: |
+          uname -m
+          docker version --format '{{.Server.Arch}}'
+          python3 -B tests/docker_acceptance.py

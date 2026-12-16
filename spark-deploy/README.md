@@ -9,7 +9,7 @@ Ship a signed configuration change to two running Go services, pause partway, th
 The client needs Python 3.10+ on macOS or Linux. For a portable build in Downloads, open the existing repository root in VS Code.
 
 ```sh
-deploy() { python3 "$HOME/Downloads/SparkDeploy.pyz" "$@"; }
+spark_deploy() { python3 "$HOME/Downloads/SparkDeploy.pyz" "$@"; }
 spark_deploy plan
 spark_deploy doctor --live
 ```
@@ -99,7 +99,7 @@ python3 -B build.py
 (cd service && go test -race ./...)
 ```
 
-The build prints the portable archive SHA-256. The hosted workflow also cross-compiles the Go workload for Linux ARM64, checks the existing IPMI launcher and runs `python3 -B tests/docker_acceptance.py` on a disposable Linux Docker host. It starts two isolated local containers, checks fault containment, retries the same request, pauses, resumes, promotes, rolls back and removes the containers. The workflow uses no LAN access or secrets. The `--docker` mode is reserved for disposable test runners.
+The build prints the portable archive SHA-256. The hosted workflow checks the existing IPMI launcher, builds the Go service for Linux ARM64 and runs `python3 -B tests/docker_acceptance.py` on disposable x86-64 and ARM64 Linux Docker hosts. Each host starts two isolated local containers, checks fault containment, retries the same request, pauses, resumes, promotes, rolls back and removes the containers. The workflow uses no LAN access or secrets. The `--docker` mode is reserved for disposable test runners.
 
 ### Operating limits
 
