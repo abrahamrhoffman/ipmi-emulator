@@ -15,9 +15,9 @@ ERRORS = (OSError, ValueError, TypeError, KeyError, RuntimeError, subprocess.Sub
 EXIT_CODES = {"pass": 0, "fail": 1, "inconclusive": 2, "error": 3}
 
 
-def cli(argv=None):
-    p = argparse.ArgumentParser(prog="python3 SparkQual.pyz" if PORTABLE else "./qualify",
-                                description=__doc__)
+def cli(argv=None, *, prog=None):
+    prog = prog or ("python3 SparkQual.pyz" if PORTABLE else "./qualify")
+    p = argparse.ArgumentParser(prog=prog, description=__doc__)
     subs = p.add_subparsers(dest="cmd", required=True)
     for name, help_text in [
         ("doctor", "check the existing IPMI lab and both physical GPUs"),
@@ -125,9 +125,13 @@ def outcome(a, base, result):
     return summary, 0 if a.cmd == "status" else code
 
 
-if __name__ == "__main__":
+def main(argv=None, *, prog=None):
     try:
-        sys.exit(cli())
+        return cli(argv, prog=prog)
     except ERRORS as exc:
         print(f"SparkQual: {exc}", file=sys.stderr)
-        sys.exit(3)
+        return 3
+
+
+if __name__ == "__main__":
+    sys.exit(main())

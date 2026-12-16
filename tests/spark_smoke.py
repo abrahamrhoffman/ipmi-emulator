@@ -35,7 +35,7 @@ def smoke(home):
         assert not (home / "unexpected").exists(), args
         assert p.returncode == code, (args, p.returncode, p.stderr, p.stdout[:300])
         if usage:
-            assert "--live" in p.stderr
+            assert "--live" in p.stderr and f"./labctl {args[0]} run" in p.stderr
         else:
             return json.loads(p.stdout)
 

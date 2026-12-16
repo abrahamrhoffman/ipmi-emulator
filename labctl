@@ -2,7 +2,6 @@
 """Manage the two Spark hosts over SSH. Docker runs only on the Sparks."""
 import concurrent.futures
 import json
-import os
 from pathlib import Path
 import shlex
 import shutil
@@ -175,14 +174,15 @@ def main(args):
     if command in ("qualify", "rollout"):
         if sys.version_info < (3, 10):
             raise SystemExit(f"{command} requires Python 3.10 or newer")
-        entry = ROOT / ("spark-qual/qualify" if command == "qualify" else "spark-deploy/deploy")
-        # Keep caller-relative paths and the tool's exit status. SparkDeploy normally
-        # uses the working directory for inventory, even when invoked from elsewhere.
-        if (command == "rollout" and rest and
-                rest[0] in ("doctor", "run", "resume", "rollback", "remove") and
-                not any(arg.split("=", 1)[0] == "--lab-root" for arg in rest)):
-            rest.extend(["--lab-root", str(ROOT)])
-        os.execv(sys.executable, [sys.executable, "-B", str(entry), *(rest or ["--help"])])
+        # Keep path arguments relative to the caller and propagate the tool's
+        # exit status. Neither operation belongs in the remote Ironic command set.
+        if command == "qualify":
+            sys.path.insert(0, str(ROOT / "spark-qual"))
+            from sparkqual.__main__ import main as tool
+            raise SystemExit(tool(rest or ["--help"], prog="./labctl qualify"))
+        sys.path.insert(0, str(ROOT / "spark-deploy"))
+        from sparkdeploy.__main__ import main as tool
+        raise SystemExit(tool(rest or ["--help"], prog="./labctl rollout", lab_root=ROOT))
     if command in ("doctor", "sync", "build", "down", "destroy", "credentials", "readiness",
                    "dashboard", "ca") and rest:
         raise SystemExit(f"{command} takes no arguments")

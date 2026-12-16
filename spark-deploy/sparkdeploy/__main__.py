@@ -13,8 +13,8 @@ from .fleet import Demo, Fleet, NODES, HERE, pack, sha
 from .lab import experiment_lock
 
 
-def parse(argv):
-    p = argparse.ArgumentParser(prog="deploy", description=__doc__)
+def parse(argv, *, prog="deploy", lab_root=None):
+    p = argparse.ArgumentParser(prog=prog, description=__doc__)
     commands = p.add_subparsers(dest="action", required=True)
     for name, help_text in (
         ("plan", "validate a candidate and print the immutable release plan offline"),
@@ -39,7 +39,7 @@ def parse(argv):
         if name in ("run", "demo", "resume"):
             q.add_argument("--pause-after", type=int, choices=range(1, 6))
         if name in ("run", "doctor", "resume", "rollback", "remove"):
-            q.add_argument("--lab-root", type=Path, default=Path.cwd())
+            q.add_argument("--lab-root", type=Path, default=lab_root or Path.cwd())
         if name != "plan":
             q.add_argument("--home", type=Path, default=Path.home() / "SparkDeploy")
         q.add_argument("--json", action="store_true", help="return one JSON document without progress output")
@@ -117,9 +117,9 @@ def execute(a):
         db.close()
 
 
-def main(argv=None):
+def main(argv=None, *, prog="deploy", lab_root=None):
     os.umask(0o077)
-    a = parse(argv)
+    a = parse(argv, prog=prog, lab_root=lab_root)
     try:
         obj, code = execute(a)
         if a.json:
