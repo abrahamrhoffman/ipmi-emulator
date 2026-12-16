@@ -32,3 +32,7 @@ Expect `Chassis Power is off` on a fresh lab. To explore the dashboard, run `./l
 ```
 
 [Operations guide](docs/operations.md) · [Ironic provisioning](deploy/ironic/README.md) · [GPU and TPU simulation](docs/accelerators.md) · [Test results](docs/validation.md)
+
+## Qualify an inference change on both Sparks
+
+[SparkQual](spark-qual/README.md) reuses the existing SSH inventory and checks the lab before comparing two vLLM configurations on the physical GPUs. Run `./spark-qual/qualify demo` for a local simulation or `./spark-qual/qualify run --live` for the paired hardware experiment. Results stay local. The VMs and IPMI services keep running.

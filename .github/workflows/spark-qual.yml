@@ -1,0 +1,35 @@
+name: SparkQual CPU checks
+
+on:
+  pull_request:
+    paths:
+      - 'spark-qual/**'
+      - '.github/workflows/spark-qual.yml'
+  push:
+    branches: ['feature/spark-qualification']
+    paths:
+      - 'spark-qual/**'
+      - '.github/workflows/spark-qual.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cpu-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check existing IPMI launcher and socket handling
+        run: python3 -B tests/launcher_smoke.py
+      - name: Exercise streaming, scheduling, replay and policy
+        working-directory: spark-qual
+        run: |
+          python3 -B -m unittest discover -s tests -v
+          ./qualify demo
+          status=0
+          ./qualify demo --scenario regression || status=$?
+          test "$status" -eq 1

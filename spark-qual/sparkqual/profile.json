@@ -1,0 +1,41 @@
+{
+  "baseline": {
+    "image": "vllm/vllm-openai:v0.28.0",
+    "prefix_cache": false
+  },
+  "candidate": {
+    "image": "vllm/vllm-openai:v0.28.0",
+    "prefix_cache": true
+  },
+  "model": {
+    "repo": "Qwen/Qwen2.5-0.5B-Instruct",
+    "revision": "eaa56b503cc0a8a4d15de1dd8bd2a7e95a716be2",
+    "sha256": "fdf756fa7fcbe7404d5c60e26bff1a0c8b8aa1f72ced49e7dd0210fe288fb7fe"
+  },
+  "rounds": 6,
+  "workload": {
+    "model": "sparkqual",
+    "seed": 17,
+    "requests": 24,
+    "max_tokens": 64,
+    "concurrency": 4,
+    "warmup": 4,
+    "timeout_s": 120,
+    "check_tokens": 32,
+    "checks": [
+      {"prompt": "What is 2 + 2? Respond with just the digit.", "expected": "4"},
+      {"prompt": "Repeat exactly this word and nothing else: blue", "expected": "blue"}
+    ],
+    "prompts": [
+      "You assist the on-call team with a release of a GPU inference service. The deployment queue is growing, memory looks stable, and latency is up only on the new version. Give three diagnostic steps for the person investigating the incident. Focus on the first token.",
+      "You assist the on-call team with a release of a GPU inference service. The deployment queue is growing, memory looks stable, and latency is up only on the new version. Give three diagnostic steps for the person investigating the incident. Focus on decode throughput.",
+      "You assist the on-call team with a release of a GPU inference service. The deployment queue is growing, memory looks stable, and latency is up only on the new version. Give three diagnostic steps for the person investigating the incident. Focus on queue time.",
+      "You assist the on-call team with a release of a GPU inference service. The deployment queue is growing, memory looks stable, and latency is up only on the new version. Give three diagnostic steps for the person investigating the incident. Focus on rolling back safely."
+    ]
+  },
+  "policy": {
+    "limits_pct": {"tokens_s": 5, "ttft_ms": 10, "tpot_ms": 10},
+    "confidence": 0.95,
+    "min_pairs": 6
+  }
+}
