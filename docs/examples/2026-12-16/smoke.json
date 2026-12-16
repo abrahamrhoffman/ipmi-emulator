@@ -1,0 +1,204 @@
+{
+  "run_id": "20261216T063416Z-e1933078",
+  "mode": "live",
+  "started_at": "2026-12-16T06:34:16.816001+00:00",
+  "source_commit": "8fba8c3db9f52d595f74d644e2c61eac4880c44f",
+  "tool_sha256": "fc41d8ac1aaa7015c4a6b6aa83e337ee26bdd076a2b9339d832472e3a1580a68",
+  "config_sha256": "9986f3068bd0971387a90899d60a42defac5fc84b0d315bf1abbb2252e0682c5",
+  "smoke": true,
+  "elapsed_s": 583.4598457090324,
+  "feedback_s": 582.6825175000122,
+  "gpu_hours": 0.08977351197028635,
+  "lab_checks": [
+    "labctl readiness",
+    "labctl test all"
+  ],
+  "gate": {
+    "verdict": "inconclusive",
+    "reasons": [
+      "spark0 round 0 baseline correctness check failed"
+    ],
+    "metrics": []
+  },
+  "config": {
+    "baseline": {
+      "image": "vllm/vllm-openai:v0.28.0",
+      "prefix_cache": false
+    },
+    "candidate": {
+      "image": "vllm/vllm-openai:v0.28.0",
+      "prefix_cache": true
+    },
+    "model": {
+      "repo": "Qwen/Qwen2.5-0.5B-Instruct",
+      "revision": "eaa56b503cc0a8a4d15de1dd8bd2a7e95a716be2",
+      "sha256": "fdf756fa7fcbe7404d5c60e26bff1a0c8b8aa1f72ced49e7dd0210fe288fb7fe"
+    },
+    "rounds": 1,
+    "workload": {
+      "model": "sparkqual",
+      "seed": 17,
+      "requests": 24,
+      "max_tokens": 64,
+      "concurrency": 4,
+      "warmup": 4,
+      "timeout_s": 120,
+      "check_tokens": 32,
+      "checks": [
+        {
+          "prompt": "What is 2 + 2? Respond with just the digit.",
+          "expected": "4"
+        },
+        {
+          "prompt": "Repeat exactly this word and nothing else: blue",
+          "expected": "blue"
+        }
+      ],
+      "prompts": [
+        "You assist the on-call team with a release of a GPU inference service. The deployment queue is growing, memory looks stable, and latency is up only on the new version. Give three diagnostic steps for the person investigating the incident. Focus on the first token.",
+        "You assist the on-call team with a release of a GPU inference service. The deployment queue is growing, memory looks stable, and latency is up only on the new version. Give three diagnostic steps for the person investigating the incident. Focus on decode throughput.",
+        "You assist the on-call team with a release of a GPU inference service. The deployment queue is growing, memory looks stable, and latency is up only on the new version. Give three diagnostic steps for the person investigating the incident. Focus on queue time.",
+        "You assist the on-call team with a release of a GPU inference service. The deployment queue is growing, memory looks stable, and latency is up only on the new version. Give three diagnostic steps for the person investigating the incident. Focus on rolling back safely."
+      ]
+    },
+    "policy": {
+      "limits_pct": {
+        "tokens_s": 5,
+        "ttft_ms": 10,
+        "tpot_ms": 10
+      },
+      "confidence": 0.95,
+      "min_pairs": 6
+    }
+  },
+  "hosts": {
+    "spark0": {
+      "gpu": "NVIDIA GB10",
+      "driver": "580.178.04",
+      "docker": "29.6.2"
+    },
+    "spark1": {
+      "gpu": "NVIDIA GB10",
+      "driver": "580.178.04",
+      "docker": "29.6.2"
+    }
+  },
+  "images": {
+    "vllm/vllm-openai:v0.28.0": {
+      "id": "sha256:89154ef00dd15368d2b293c167e5cc7dbb521fcfb2fbb77510e0d4df2b820e8f",
+      "digests": [
+        "vllm/vllm-openai@sha256:61fc8a896b0a4fbbbdc063bc4b0dbc25ce98e02b5050c24aeb7830ac02039b14"
+      ]
+    }
+  },
+  "files": {
+    "config.json": "18e18afcaccafade98daf13a54092927904649e1dd4eba8299ab717d5d94ff45",
+    "generation_config.json": "e558847a8b4402616f1273797b015104dc266fe4b520056fca88823ba8f8ebe6",
+    "merges.txt": "599bab54075088774b1733fde865d5bd747cbcc7a547c5bc12610e874e26f5e3",
+    "tokenizer.json": "c0382117ea329cdf097041132f6d735924b697924d6f6fc3945713e96ce87539",
+    "tokenizer_config.json": "006da433cdc0e70f05759008ef5d8d82721e3cbd95bd4831d394f96c54230680",
+    "vocab.json": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910",
+    "model.safetensors": "fdf756fa7fcbe7404d5c60e26bff1a0c8b8aa1f72ced49e7dd0210fe288fb7fe"
+  },
+  "packages": {
+    "vllm": "0.28.0",
+    "torch": "2.13.0+cu130",
+    "triton": "3.7.1",
+    "transformers": "5.15.1",
+    "nvidia-nccl-cu13": "2.30.7"
+  },
+  "rows": [
+    {
+      "round": 0,
+      "phase": 0,
+      "host": "spark0",
+      "variant": "baseline",
+      "correct": false,
+      "duration_s": 2.213008132763207,
+      "output_tokens": 1536,
+      "ttft_ms": 18.566942308098078,
+      "tpot_ms": 5.55786822316429,
+      "tokens_s": 694.0778830677496,
+      "startup_s": 78.28260884061456,
+      "checks": [
+        {
+          "actual": "4",
+          "finish_reason": "stop"
+        },
+        {
+          "actual": "Blue sky",
+          "finish_reason": "stop"
+        }
+      ]
+    },
+    {
+      "round": 0,
+      "phase": 0,
+      "host": "spark1",
+      "variant": "candidate",
+      "correct": false,
+      "duration_s": 2.2081525214016438,
+      "output_tokens": 1536,
+      "ttft_ms": 18.707056064158678,
+      "tpot_ms": 5.528302441927648,
+      "tokens_s": 695.6041238605252,
+      "startup_s": 75.58196124900132,
+      "checks": [
+        {
+          "actual": "4",
+          "finish_reason": "stop"
+        },
+        {
+          "actual": "Blue sky",
+          "finish_reason": "stop"
+        }
+      ]
+    },
+    {
+      "round": 0,
+      "phase": 1,
+      "host": "spark0",
+      "variant": "candidate",
+      "correct": false,
+      "duration_s": 2.2136966306716204,
+      "output_tokens": 1536,
+      "ttft_ms": 21.50053041987121,
+      "tpot_ms": 5.481080303619069,
+      "tokens_s": 693.862012851322,
+      "startup_s": 75.03600751236081,
+      "checks": [
+        {
+          "actual": "4",
+          "finish_reason": "stop"
+        },
+        {
+          "actual": "Blue sky",
+          "finish_reason": "stop"
+        }
+      ]
+    },
+    {
+      "round": 0,
+      "phase": 1,
+      "host": "spark1",
+      "variant": "baseline",
+      "correct": false,
+      "duration_s": 2.243559766560793,
+      "output_tokens": 1536,
+      "ttft_ms": 17.34711928293109,
+      "tpot_ms": 5.629165859390346,
+      "tokens_s": 684.6262902791182,
+      "startup_s": 75.0572690339759,
+      "checks": [
+        {
+          "actual": "4",
+          "finish_reason": "stop"
+        },
+        {
+          "actual": "Blue sky",
+          "finish_reason": "stop"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,925 @@
+{
+  "drill": {
+    "mode": "live",
+    "run_id": "live-4c44de263893",
+    "created_at": "2026-12-16T06:44:09.468+00:00",
+    "updated_at": "2026-12-16T06:44:49.069+00:00",
+    "manifest_sha": "0b5f1fd321a1654c51545b82843c69f41eaacafffaf3b342d22621e0c4a94bd5",
+    "service_sha": "82b108aab7c9f9cc4b9950e32a54f386c87d117a1051e9b45af29929bb1e602e",
+    "state": "rolled_back",
+    "step": 0,
+    "candidate": {
+      "fault_pct": 20,
+      "max_batch": 16,
+      "prefix_cache": true
+    },
+    "policy": {
+      "max_errors": 0,
+      "max_p95_ms": 100,
+      "windows": 2
+    },
+    "stages": [
+      {
+        "node": "spark0",
+        "percent": 10
+      },
+      {
+        "node": "spark1",
+        "percent": 10
+      },
+      {
+        "node": "spark0",
+        "percent": 50
+      },
+      {
+        "node": "spark1",
+        "percent": 50
+      },
+      {
+        "node": "spark0",
+        "percent": 100
+      },
+      {
+        "node": "spark1",
+        "percent": 100
+      }
+    ],
+    "final_exposure_pct": {
+      "spark0": 0,
+      "spark1": 0
+    },
+    "windows": [
+      {
+        "node": "spark0",
+        "step": 0,
+        "percent": 0,
+        "requests": 100,
+        "exposed": 0,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.157985
+      },
+      {
+        "node": "spark1",
+        "step": 0,
+        "percent": 0,
+        "requests": 100,
+        "exposed": 0,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.157584
+      },
+      {
+        "node": "spark0",
+        "step": 0,
+        "percent": 10,
+        "requests": 100,
+        "exposed": 10,
+        "errors": 2,
+        "mismatches": 0,
+        "p95_ms": 0.182337
+      },
+      {
+        "node": "spark1",
+        "step": 0,
+        "percent": 0,
+        "requests": 100,
+        "exposed": 0,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.244704
+      },
+      {
+        "node": "spark0",
+        "step": 0,
+        "percent": 0,
+        "requests": 100,
+        "exposed": 0,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.245282
+      }
+    ],
+    "transitions": [
+      {
+        "kind": "rollback",
+        "node": "",
+        "step": 0
+      },
+      {
+        "kind": "restored",
+        "node": "spark1",
+        "step": 0
+      },
+      {
+        "kind": "restored",
+        "node": "spark0",
+        "step": 0
+      },
+      {
+        "kind": "rolled_back",
+        "node": "",
+        "step": 0
+      }
+    ]
+  },
+  "restored": {
+    "mode": "live",
+    "run_id": "live-2b52e3958009",
+    "created_at": "2026-12-16T06:44:49.272+00:00",
+    "updated_at": "2026-12-16T06:45:39.191+00:00",
+    "manifest_sha": "5088d406e35ec6bb30533698b2e5aca88b6855c60c0048e596941b602e381fd5",
+    "service_sha": "82b108aab7c9f9cc4b9950e32a54f386c87d117a1051e9b45af29929bb1e602e",
+    "state": "rolled_back",
+    "step": 6,
+    "candidate": {
+      "fault_pct": 0,
+      "max_batch": 16,
+      "prefix_cache": true
+    },
+    "policy": {
+      "max_errors": 0,
+      "max_p95_ms": 100,
+      "windows": 2
+    },
+    "stages": [
+      {
+        "node": "spark0",
+        "percent": 10
+      },
+      {
+        "node": "spark1",
+        "percent": 10
+      },
+      {
+        "node": "spark0",
+        "percent": 50
+      },
+      {
+        "node": "spark1",
+        "percent": 50
+      },
+      {
+        "node": "spark0",
+        "percent": 100
+      },
+      {
+        "node": "spark1",
+        "percent": 100
+      }
+    ],
+    "final_exposure_pct": {
+      "spark0": 0,
+      "spark1": 0
+    },
+    "windows": [
+      {
+        "node": "spark0",
+        "step": 0,
+        "percent": 0,
+        "requests": 100,
+        "exposed": 0,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.284033
+      },
+      {
+        "node": "spark1",
+        "step": 0,
+        "percent": 0,
+        "requests": 100,
+        "exposed": 0,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.207104
+      },
+      {
+        "node": "spark0",
+        "step": 0,
+        "percent": 10,
+        "requests": 100,
+        "exposed": 10,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.196721
+      },
+      {
+        "node": "spark1",
+        "step": 0,
+        "percent": 0,
+        "requests": 100,
+        "exposed": 0,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.210896
+      },
+      {
+        "node": "spark0",
+        "step": 0,
+        "percent": 10,
+        "requests": 100,
+        "exposed": 10,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.200961
+      },
+      {
+        "node": "spark1",
+        "step": 0,
+        "percent": 0,
+        "requests": 100,
+        "exposed": 0,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.200816
+      },
+      {
+        "node": "spark0",
+        "step": 1,
+        "percent": 10,
+        "requests": 100,
+        "exposed": 10,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.231505
+      },
+      {
+        "node": "spark1",
+        "step": 1,
+        "percent": 0,
+        "requests": 100,
+        "exposed": 0,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.255568
+      },
+      {
+        "node": "spark0",
+        "step": 1,
+        "percent": 10,
+        "requests": 100,
+        "exposed": 10,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.128897
+      },
+      {
+        "node": "spark1",
+        "step": 1,
+        "percent": 10,
+        "requests": 100,
+        "exposed": 10,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.234897
+      },
+      {
+        "node": "spark0",
+        "step": 1,
+        "percent": 10,
+        "requests": 100,
+        "exposed": 10,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.213249
+      },
+      {
+        "node": "spark1",
+        "step": 1,
+        "percent": 10,
+        "requests": 100,
+        "exposed": 10,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.205569
+      },
+      {
+        "node": "spark0",
+        "step": 2,
+        "percent": 50,
+        "requests": 100,
+        "exposed": 50,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.224673
+      },
+      {
+        "node": "spark1",
+        "step": 2,
+        "percent": 10,
+        "requests": 100,
+        "exposed": 10,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.16224
+      },
+      {
+        "node": "spark0",
+        "step": 2,
+        "percent": 50,
+        "requests": 100,
+        "exposed": 50,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.108401
+      },
+      {
+        "node": "spark1",
+        "step": 2,
+        "percent": 10,
+        "requests": 100,
+        "exposed": 10,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.15008
+      },
+      {
+        "node": "spark0",
+        "step": 3,
+        "percent": 50,
+        "requests": 100,
+        "exposed": 50,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.215297
+      },
+      {
+        "node": "spark1",
+        "step": 3,
+        "percent": 50,
+        "requests": 100,
+        "exposed": 50,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.156913
+      },
+      {
+        "node": "spark0",
+        "step": 3,
+        "percent": 50,
+        "requests": 100,
+        "exposed": 50,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.236657
+      },
+      {
+        "node": "spark1",
+        "step": 3,
+        "percent": 50,
+        "requests": 100,
+        "exposed": 50,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.264448
+      },
+      {
+        "node": "spark0",
+        "step": 4,
+        "percent": 100,
+        "requests": 100,
+        "exposed": 100,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.250641
+      },
+      {
+        "node": "spark1",
+        "step": 4,
+        "percent": 50,
+        "requests": 100,
+        "exposed": 50,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.132464
+      },
+      {
+        "node": "spark0",
+        "step": 4,
+        "percent": 100,
+        "requests": 100,
+        "exposed": 100,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.141025
+      },
+      {
+        "node": "spark1",
+        "step": 4,
+        "percent": 50,
+        "requests": 100,
+        "exposed": 50,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.257024
+      },
+      {
+        "node": "spark0",
+        "step": 5,
+        "percent": 100,
+        "requests": 100,
+        "exposed": 100,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.143712
+      },
+      {
+        "node": "spark1",
+        "step": 5,
+        "percent": 100,
+        "requests": 100,
+        "exposed": 100,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.180512
+      },
+      {
+        "node": "spark0",
+        "step": 5,
+        "percent": 100,
+        "requests": 100,
+        "exposed": 100,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.244689
+      },
+      {
+        "node": "spark1",
+        "step": 5,
+        "percent": 100,
+        "requests": 100,
+        "exposed": 100,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.240544
+      },
+      {
+        "node": "spark1",
+        "step": 6,
+        "percent": 0,
+        "requests": 100,
+        "exposed": 0,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.245504
+      },
+      {
+        "node": "spark0",
+        "step": 6,
+        "percent": 0,
+        "requests": 100,
+        "exposed": 0,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.091904
+      }
+    ],
+    "transitions": [
+      {
+        "kind": "verified",
+        "node": "spark0",
+        "step": 1
+      },
+      {
+        "kind": "paused",
+        "node": "",
+        "step": 1
+      },
+      {
+        "kind": "verified",
+        "node": "spark1",
+        "step": 2
+      },
+      {
+        "kind": "verified",
+        "node": "spark0",
+        "step": 3
+      },
+      {
+        "kind": "verified",
+        "node": "spark1",
+        "step": 4
+      },
+      {
+        "kind": "verified",
+        "node": "spark0",
+        "step": 5
+      },
+      {
+        "kind": "verified",
+        "node": "spark1",
+        "step": 6
+      },
+      {
+        "kind": "promoted",
+        "node": "",
+        "step": 6
+      },
+      {
+        "kind": "rollback",
+        "node": "",
+        "step": 6
+      },
+      {
+        "kind": "restored",
+        "node": "spark1",
+        "step": 6
+      },
+      {
+        "kind": "restored",
+        "node": "spark0",
+        "step": 6
+      },
+      {
+        "kind": "rolled_back",
+        "node": "",
+        "step": 6
+      }
+    ]
+  },
+  "release": {
+    "mode": "live",
+    "run_id": "live-291709e3912b",
+    "created_at": "2026-12-16T06:45:47.317+00:00",
+    "updated_at": "2026-12-16T06:46:22.432+00:00",
+    "manifest_sha": "5088d406e35ec6bb30533698b2e5aca88b6855c60c0048e596941b602e381fd5",
+    "service_sha": "82b108aab7c9f9cc4b9950e32a54f386c87d117a1051e9b45af29929bb1e602e",
+    "state": "promoted",
+    "step": 6,
+    "candidate": {
+      "fault_pct": 0,
+      "max_batch": 16,
+      "prefix_cache": true
+    },
+    "policy": {
+      "max_errors": 0,
+      "max_p95_ms": 100,
+      "windows": 2
+    },
+    "stages": [
+      {
+        "node": "spark0",
+        "percent": 10
+      },
+      {
+        "node": "spark1",
+        "percent": 10
+      },
+      {
+        "node": "spark0",
+        "percent": 50
+      },
+      {
+        "node": "spark1",
+        "percent": 50
+      },
+      {
+        "node": "spark0",
+        "percent": 100
+      },
+      {
+        "node": "spark1",
+        "percent": 100
+      }
+    ],
+    "final_exposure_pct": {
+      "spark0": 100,
+      "spark1": 100
+    },
+    "windows": [
+      {
+        "node": "spark0",
+        "step": 0,
+        "percent": 0,
+        "requests": 100,
+        "exposed": 0,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.215265
+      },
+      {
+        "node": "spark1",
+        "step": 0,
+        "percent": 0,
+        "requests": 100,
+        "exposed": 0,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.11248
+      },
+      {
+        "node": "spark0",
+        "step": 0,
+        "percent": 10,
+        "requests": 100,
+        "exposed": 10,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.167057
+      },
+      {
+        "node": "spark1",
+        "step": 0,
+        "percent": 0,
+        "requests": 100,
+        "exposed": 0,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.140272
+      },
+      {
+        "node": "spark0",
+        "step": 0,
+        "percent": 10,
+        "requests": 100,
+        "exposed": 10,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.251537
+      },
+      {
+        "node": "spark1",
+        "step": 0,
+        "percent": 0,
+        "requests": 100,
+        "exposed": 0,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.24432
+      },
+      {
+        "node": "spark0",
+        "step": 1,
+        "percent": 10,
+        "requests": 100,
+        "exposed": 10,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.197169
+      },
+      {
+        "node": "spark1",
+        "step": 1,
+        "percent": 10,
+        "requests": 100,
+        "exposed": 10,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.255648
+      },
+      {
+        "node": "spark0",
+        "step": 1,
+        "percent": 10,
+        "requests": 100,
+        "exposed": 10,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.183744
+      },
+      {
+        "node": "spark1",
+        "step": 1,
+        "percent": 10,
+        "requests": 100,
+        "exposed": 10,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.243633
+      },
+      {
+        "node": "spark0",
+        "step": 2,
+        "percent": 50,
+        "requests": 100,
+        "exposed": 50,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.106561
+      },
+      {
+        "node": "spark1",
+        "step": 2,
+        "percent": 10,
+        "requests": 100,
+        "exposed": 10,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.115872
+      },
+      {
+        "node": "spark0",
+        "step": 2,
+        "percent": 50,
+        "requests": 100,
+        "exposed": 50,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.242977
+      },
+      {
+        "node": "spark1",
+        "step": 2,
+        "percent": 10,
+        "requests": 100,
+        "exposed": 10,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.1896
+      },
+      {
+        "node": "spark0",
+        "step": 3,
+        "percent": 50,
+        "requests": 100,
+        "exposed": 50,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.247073
+      },
+      {
+        "node": "spark1",
+        "step": 3,
+        "percent": 50,
+        "requests": 100,
+        "exposed": 50,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.238848
+      },
+      {
+        "node": "spark0",
+        "step": 3,
+        "percent": 50,
+        "requests": 100,
+        "exposed": 50,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.217233
+      },
+      {
+        "node": "spark1",
+        "step": 3,
+        "percent": 50,
+        "requests": 100,
+        "exposed": 50,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.12152
+      },
+      {
+        "node": "spark0",
+        "step": 4,
+        "percent": 100,
+        "requests": 100,
+        "exposed": 100,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.263026
+      },
+      {
+        "node": "spark1",
+        "step": 4,
+        "percent": 50,
+        "requests": 100,
+        "exposed": 50,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.176128
+      },
+      {
+        "node": "spark0",
+        "step": 4,
+        "percent": 100,
+        "requests": 100,
+        "exposed": 100,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.270321
+      },
+      {
+        "node": "spark1",
+        "step": 4,
+        "percent": 50,
+        "requests": 100,
+        "exposed": 50,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.164256
+      },
+      {
+        "node": "spark0",
+        "step": 5,
+        "percent": 100,
+        "requests": 100,
+        "exposed": 100,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.079568
+      },
+      {
+        "node": "spark1",
+        "step": 5,
+        "percent": 100,
+        "requests": 100,
+        "exposed": 100,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.25016
+      },
+      {
+        "node": "spark0",
+        "step": 5,
+        "percent": 100,
+        "requests": 100,
+        "exposed": 100,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.222337
+      },
+      {
+        "node": "spark1",
+        "step": 5,
+        "percent": 100,
+        "requests": 100,
+        "exposed": 100,
+        "errors": 0,
+        "mismatches": 0,
+        "p95_ms": 0.263104
+      }
+    ],
+    "transitions": [
+      {
+        "kind": "verified",
+        "node": "spark0",
+        "step": 1
+      },
+      {
+        "kind": "verified",
+        "node": "spark1",
+        "step": 2
+      },
+      {
+        "kind": "verified",
+        "node": "spark0",
+        "step": 3
+      },
+      {
+        "kind": "verified",
+        "node": "spark1",
+        "step": 4
+      },
+      {
+        "kind": "verified",
+        "node": "spark0",
+        "step": 5
+      },
+      {
+        "kind": "verified",
+        "node": "spark1",
+        "step": 6
+      },
+      {
+        "kind": "promoted",
+        "node": "",
+        "step": 6
+      }
+    ],
+    "direct_checks": {
+      "spark0": {
+        "config": {
+          "fault_pct": 0,
+          "max_batch": 16,
+          "percent": 100,
+          "prefix_cache": true
+        },
+        "network_mode": "none",
+        "read_only_root": true,
+        "probe": {
+          "requests": 100,
+          "errors": 0,
+          "exposed": 100,
+          "p95_ms": 0.121808,
+          "mismatches": 0
+        }
+      },
+      "spark1": {
+        "config": {
+          "fault_pct": 0,
+          "max_batch": 16,
+          "percent": 100,
+          "prefix_cache": true
+        },
+        "network_mode": "none",
+        "read_only_root": true,
+        "probe": {
+          "requests": 100,
+          "errors": 0,
+          "exposed": 100,
+          "p95_ms": 0.289104,
+          "mismatches": 0
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "node-arm-01": {
+    "inventory": {
+      "active": true,
+      "architecture": "aarch64",
+      "vcpus": 8,
+      "boot_mode": "uefi"
+    },
+    "ipmi": "2.0",
+    "cpu_verified": true,
+    "cuda_verified": true,
+    "result_sha256": {
+      "kcs": "1a241c58c7421013d15b7aa7dc815bee2df07d801f9c2b51ce349b51e3979c63",
+      "graphics": "aaaa0aec087541e1c017b8fa76e0f7d3721b1a1a6e6dba752859a49f3d62bb24",
+      "gpu-add": "08404f492daefd9c7aa6133b22a53ab90e804f59ce45c403da4563412ac3f66f",
+      "gpu-matmul": "068a6ed16ae52a0ea9b5dd4fd06e6024766513855374ecbf098e0a72cbb18e40",
+      "tpu-matmul": "068a6ed16ae52a0ea9b5dd4fd06e6024766513855374ecbf098e0a72cbb18e40"
+    }
+  },
+  "node-x86-01": {
+    "inventory": {
+      "active": true,
+      "architecture": "x86_64",
+      "vcpus": 4,
+      "boot_mode": "uefi"
+    },
+    "ipmi": "2.0",
+    "cpu_verified": true,
+    "cuda_verified": true,
+    "result_sha256": {
+      "kcs": "1a241c58c7421013d15b7aa7dc815bee2df07d801f9c2b51ce349b51e3979c63",
+      "graphics": "aaaa0aec087541e1c017b8fa76e0f7d3721b1a1a6e6dba752859a49f3d62bb24",
+      "gpu-add": "08404f492daefd9c7aa6133b22a53ab90e804f59ce45c403da4563412ac3f66f",
+      "gpu-matmul": "068a6ed16ae52a0ea9b5dd4fd06e6024766513855374ecbf098e0a72cbb18e40",
+      "tpu-matmul": "068a6ed16ae52a0ea9b5dd4fd06e6024766513855374ecbf098e0a72cbb18e40"
+    }
+  }
+}

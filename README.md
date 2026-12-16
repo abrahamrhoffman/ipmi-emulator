@@ -44,3 +44,5 @@ Expect `Chassis Power is off` on a fresh lab. To explore the dashboard, run `./l
 ```
 
 [Check lab readiness](docs/operations.md#physical-spark-experiments) before using the physical hosts. `./labctl deploy` still provisions guests through Ironic.
+
+The [two-Spark example run](docs/examples/2026-12-16/) includes guest and CUDA results, a canary rollback, a successful routing release and an inconclusive vLLM comparison. You can verify the saved results offline.
