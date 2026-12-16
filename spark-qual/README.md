@@ -38,6 +38,19 @@ git worktree add --detach ../ipmi-sparkqual FETCH_HEAD &&
 
 For subsequent runs omit the first two lines. The report is in `../ipmi-sparkqual/spark-qual/results/live.html`. Use the same `--lab-root` on subsequent live replays. With a custom profile or results directory, pass absolute paths because the launcher changes to the spark-qual directory.
 
+### Single-file launcher
+
+If you have the portable build in Downloads, you can keep your current VS Code branch. From the original IPMI repository root, run the following.
+
+```sh
+python3 ~/Downloads/SparkQual.pyz run --live
+open ~/SparkQual/results/live.html
+```
+
+Use `doctor` in place of `run --live` for preflight alone. The portable build requires the lab checkout for hardware work. It reads the current directory or an explicit `--lab-root`. Results default to `~/SparkQual/results`. Adjust the report's replay command if you moved the launcher or used a custom results directory or lab root.
+
+To reproduce the portable build, run `python3 build.py` from `spark-qual` in a clean checkout. The command prints the SHA-256 of `SparkQual.pyz`. The archive includes the workload and Python modules. It omits lab configuration, SSH keys and past results.
+
 ## What runs where
 
 - **Client** reads the existing `.lab-hosts` in the lab root, or uses `spark0` and `spark1`. Two persistent SSH pipes send the worker code and JSON. No daemon, remote checkout, public port or new SSH trust is needed. The launcher reads labctl status and jobs when labctl exists. It refuses an offline worker, a node in maintenance or active lab provisioning. Raw lab output, credentials and SSH destinations are excluded from normal run manifests. Avoid simultaneous provisioning while benchmarking.

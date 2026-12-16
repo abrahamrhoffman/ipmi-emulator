@@ -6,13 +6,14 @@ from pathlib import Path
 import subprocess
 import sys
 
-from . import config, controller
+from . import PORTABLE, config, controller
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def cli(argv=None):
-    p = argparse.ArgumentParser(prog="./qualify", description=__doc__)
+    p = argparse.ArgumentParser(prog="python3 SparkQual.pyz" if PORTABLE else "./qualify",
+                                description=__doc__)
     subs = p.add_subparsers(dest="cmd", required=True)
     for name, help_text in [
         ("doctor", "check the existing IPMI lab and both physical GPUs"),
@@ -24,7 +25,8 @@ def cli(argv=None):
         ("rollback", "restore the previous local approval")]:
         s = subs.add_parser(name, help=help_text)
         if name != "doctor":
-            s.add_argument("--results", type=Path, default=ROOT / "results")
+            results_root = Path.home() / "SparkQual" if PORTABLE else ROOT
+            s.add_argument("--results", type=Path, default=results_root / "results")
         if name in ("doctor", "smoke", "run", "replay"):
             s.add_argument("--lab-root", type=Path,
                            help="original ipmi-emulator checkout with labctl and optional .lab-hosts")
@@ -43,6 +45,8 @@ def cli(argv=None):
     a = p.parse_args(argv)
     os.umask(0o077)
     supplied_lab = getattr(a, "lab_root", None)
+    if PORTABLE and supplied_lab is None and (a.cmd == "doctor" or getattr(a, "live", False)):
+        supplied_lab = Path.cwd()
     lab = (supplied_lab or ROOT.parent).resolve()
     if supplied_lab is not None and not (lab / "labctl").is_file():
         raise ValueError("--lab-root must point to your ipmi-emulator checkout containing labctl")

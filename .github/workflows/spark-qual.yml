@@ -29,6 +29,8 @@ jobs:
         working-directory: spark-qual
         run: |
           python3 -B -m unittest discover -s tests -v
+          python3 -B build.py
+          python3 -I SparkQual.pyz demo
           ./qualify demo
           status=0
           ./qualify demo --scenario regression || status=$?

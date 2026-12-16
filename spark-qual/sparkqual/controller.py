@@ -10,7 +10,7 @@ import tempfile
 import time
 import uuid
 
-from . import gate, report
+from . import PORTABLE, REVISION, gate, report
 from .config import VARIANTS, digest, dump, version
 from .demo import simulate
 from .hosts import HOSTS, Host, lab_check, targets
@@ -146,6 +146,8 @@ def doctor(lab, verify=False):
 
 def revision():
     # Record source identity without capturing origin URLs, local paths or tokens.
+    if PORTABLE:
+        return REVISION
     try:
         return subprocess.check_output(["git", "rev-parse", "HEAD"], stderr=subprocess.DEVNULL,
                                        timeout=5, text=True).strip()
