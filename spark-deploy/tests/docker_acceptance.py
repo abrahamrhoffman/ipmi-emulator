@@ -1,8 +1,18 @@
 """Exercise two isolated, real containers on a disposable Linux CI host only."""
-from pathlib import Path
 import json
 import subprocess
 import sys
+
+
+def evidence(doc):
+    # Only disposable CI containers, never a LAN rollout. Exclude machine IDs.
+    fields = ("run_id", "mode", "state", "reason", "created_at", "updated_at", "manifest_sha",
+              "service_sha", "signer", "candidate", "policy", "step", "stages", "nodes", "events")
+    if doc["mode"] != "docker":
+        raise AssertionError("only CI evidence may enter this log")
+    print("::group::" + doc["state"] + " · synthetic Docker rollout evidence")
+    print("SPARKDEPLOY_SNAPSHOT " + json.dumps({k: doc[k] for k in fields}, separators=(",", ":")))
+    print("::endgroup::")
 
 
 def call(action, *opts, code=0):
@@ -40,5 +50,7 @@ if __name__ == "__main__":
     assert all(x["config"]["percent"] == 0 for x in reverted["nodes"].values())
     assert not call("remove")["nodes"]
     assert not subprocess.check_output(["docker", "ps", "-aq", "--filter", "name=sparkdeploy-ci-"]).strip()
+    evidence(fail)
+    evidence(full)
     print("Verified isolated canary rejection, retry, resume, promotion, rollback and removal.")
     print(sum(x["requests"] for x in probes), "HTTP requests passed the clean rollout.")

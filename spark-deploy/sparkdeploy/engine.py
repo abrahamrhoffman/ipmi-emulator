@@ -157,12 +157,16 @@ class Controller:
         self.event("planned", "Release plan recorded", state="pending")
         return self.advance(stop)
 
-    def identity(self):
+    def check_bundle(self):
         s = self.s
         expected = {k: s[k] for k in ("candidate", "policy", "stages", "service_sha")}
         if (s["mode"] != self.mode or s["manifest_sha"] != sha(expected) or
                 s["service_sha"] != SERVICE or s["signer"] != self.fleet.signer()):
             raise RuntimeError("release bundle, mode or signing key changed")
+
+    def identity(self):
+        self.check_bundle()
+        s = self.s
         ids = self.fleet.doctor()
         if s["machines"] and ids != s["machines"]:
             raise RuntimeError("physical host identities changed")
@@ -243,6 +247,11 @@ class Controller:
                 if self.db.pause_requested(s) or s["step"] == stop:
                     self.event("paused", "Operator pause at a verified checkpoint", state="paused")
                     return s
+                try:
+                    self.fleet.guard()
+                except Exception as exc:
+                    self.event("paused", f"Lab readiness changed. {exc}", state="paused")
+                    return s
                 step = s["step"]
                 before, goal = desired(s, step), desired(s, step+1)
                 node = s["stages"][step]["node"]
@@ -252,6 +261,9 @@ class Controller:
                         self.probe(h, goal[h])
                 s["step"] += 1
                 self.event("verified", f'Stage {s["step"]} cleared both hosts', node)
+            if self.db.pause_requested(s):
+                self.event("paused", "Operator pause before final promotion", state="paused")
+                return s
             self.event("promoted", "Both hosts passed at full exposure", state="promoted")
         except (Exception, KeyboardInterrupt) as exc:
             return self.revert(str(exc) or "Operator interruption")
@@ -265,15 +277,20 @@ class Controller:
             return s
         self.event("rollback", reason, state="reverting")
         try:
-            self.identity()
+            self.check_bundle()
         except Exception as exc:
             self.event("error", f"Restore blocked. {exc}", state="recovery_required")
+            return s
+        if not s["machines"]:
+            self.event("rolled_back", "Cancelled before any target changes", state="rolled_back")
             return s
         problems = []
         for h in reversed(NODES):
             try:
                 if not s["attempted"] and not s["nodes"].get(h):
                     continue
+                # Restore a reachable peer even if another host is down.
+                self.fleet.confirm_target(h, s["machines"][h])
                 self.observed(h, "bootstrap")
                 allowed = {"empty", sha(BASE)}
                 allowed.update(e["data"]["revision"] for e in s["events"]

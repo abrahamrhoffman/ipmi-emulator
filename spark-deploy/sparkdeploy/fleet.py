@@ -130,6 +130,14 @@ class Fleet:
             raise RuntimeError("the inventory must refer to two distinct physical hosts")
         return identities
 
+    def guard(self):
+        if self.mode == "live":
+            lab_guard(self.lab)
+
+    def confirm_target(self, node, machine):
+        if self.rpc(node, "doctor")["machine"] != machine:
+            raise RuntimeError("host identity changed")
+
 
 class Demo:
     """Deterministic synthetic targets with restartable state, never using SSH."""
@@ -141,6 +149,13 @@ class Demo:
 
     def doctor(self):
         return {h: h for h in NODES}
+
+    def guard(self):
+        pass
+
+    def confirm_target(self, node, machine):
+        if node != machine:
+            raise RuntimeError("simulated identity changed")
 
     def rpc(self, node, op, **data):
         path = self.root / (node + ".json")
