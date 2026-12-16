@@ -33,6 +33,11 @@ Expect `Chassis Power is off` on a fresh lab. To explore the dashboard, run `./l
 
 [Operations guide](docs/operations.md) · [Ironic provisioning](deploy/ironic/README.md) · [GPU and TPU simulation](docs/accelerators.md) · [Test results](docs/validation.md)
 
-## Qualify an inference change on both Sparks
+## Physical Spark experiments
 
-[SparkQual](spark-qual/README.md) reuses the existing SSH inventory and checks the lab before comparing two vLLM configurations on the physical GPUs. Run `./spark-qual/qualify demo` for a local simulation or `./spark-qual/qualify run --live` for the paired hardware experiment. Results stay local. The VMs and IPMI services keep running.
+[SparkQual](spark-qual/README.md) compares vLLM configurations on both physical GPUs. [SparkDeploy](spark-deploy/README.md) exercises signed routing changes on two isolated Go services. Each tool has its own approval and rollback history. Both demos run locally with Python 3.10+.
+
+```sh
+./spark-qual/qualify demo
+./spark-deploy/deploy demo --drill   # expected exit 1 after rollback
+```

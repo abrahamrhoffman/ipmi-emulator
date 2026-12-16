@@ -1,0 +1,46 @@
+name: SparkDeploy rollout checks
+on:
+  push:
+    branches: ['feature/spark-deployment']
+    paths: ['spark-deploy/**', '.github/workflows/spark-deploy.yml']
+  pull_request:
+    paths: ['spark-deploy/**', '.github/workflows/spark-deploy.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rollout:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: spark-deploy
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Existing lab launcher
+        run: python3 -B ../tests/launcher_smoke.py
+      - name: Controller, operator controls and OpenSSH signatures
+        run: |
+          python3 -B -m unittest discover -s tests -v
+          python3 -B build.py
+          python3 -I SparkDeploy.pyz plan
+      - name: Go service concurrency and ARM64 cross-build
+        working-directory: spark-deploy/service
+        run: |
+          go version
+          go test -race -v ./...
+          CGO_ENABLED=0 GOARCH=arm64 GOOS=linux go build -trimpath -o "$RUNNER_TEMP/route-arm64" .
+          file "$RUNNER_TEMP/route-arm64"
+      - name: Two-container rollout and rollback on a disposable Linux runner
+        run: |
+          uname -m
+          docker version --format '{{.Server.Arch}}'
+          python3 -B tests/docker_acceptance.py
