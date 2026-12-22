@@ -1,3 +1,7 @@
+> **Research branch** · [Canary evidence for inference rollouts](research/canary-evidence/README.md)
+>
+> Eight predictions changed while the positive rate stayed flat. Run the CPU experiment, inspect the risk calculations or review the [six-week research program](research/canary-evidence/PROGRAM.md).
+
 # IPMI Emulator
 
 Test bare-metal automation on two virtual servers. Power them on with `ipmitool`, watch them boot over serial, or simulate a fan failure and see it appear in the IPMI event log.

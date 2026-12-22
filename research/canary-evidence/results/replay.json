@@ -1,0 +1,118 @@
+{
+  "local": {
+    "control": {
+      "decision": "PROMOTE",
+      "policy": "local",
+      "pooled": "PROMOTE",
+      "release": "toy",
+      "epoch": 1,
+      "duplicates": 0,
+      "sessions": [
+        229,
+        229,
+        229,
+        229,
+        229,
+        229,
+        229,
+        229
+      ],
+      "mismatches": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "candidate": {
+      "decision": "ROLLBACK",
+      "policy": "local",
+      "pooled": "PROMOTE",
+      "release": "toy",
+      "epoch": 1,
+      "duplicates": 0,
+      "sessions": [
+        229,
+        229,
+        229,
+        229,
+        229,
+        229,
+        229,
+        229
+      ],
+      "mismatches": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        8
+      ]
+    }
+  },
+  "combined": {
+    "control": {
+      "decision": "PROMOTE",
+      "policy": "combined",
+      "pooled": "PROMOTE",
+      "release": "toy",
+      "epoch": 1,
+      "duplicates": 0,
+      "sessions": [
+        323,
+        323,
+        323,
+        323,
+        323,
+        323,
+        323,
+        323
+      ],
+      "mismatches": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "candidate": {
+      "decision": "ROLLBACK",
+      "policy": "combined",
+      "pooled": "PROMOTE",
+      "release": "toy",
+      "epoch": 1,
+      "duplicates": 0,
+      "sessions": [
+        323,
+        323,
+        323,
+        323,
+        323,
+        323,
+        323,
+        323
+      ],
+      "mismatches": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        12
+      ]
+    }
+  }
+}

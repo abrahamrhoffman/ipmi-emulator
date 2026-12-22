@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="352" viewBox="0 0 980 352" role="img" aria-labelledby="title desc">
+<title id="title">Probability of promoting a faulty candidate under two fault patterns</title>
+<desc id="desc">At equal cost the best policy depends on whether the defect is concentrated or spread across configurations.</desc>
+<rect width="980" height="352" rx="14" fill="#f4f7fb"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#162e46">
+<text x="28" y="39" font-size="24" font-weight="700" fill="#162e46">How often does a faulty candidate pass?</text>
+<text x="28" y="68" font-size="16" font-weight="400" fill="#445d73">Exact model   /   1,832 paired probes   /   Lower is better</text>
+<text x="28" y="112" font-size="16" font-weight="700" fill="#162e46">Allocation</text>
+<text x="148" y="112" font-size="16" font-weight="700" fill="#162e46">Decision</text>
+<text x="290" y="112" font-size="16" font-weight="700" fill="#162e46">Rare configuration</text>
+<text x="635" y="112" font-size="16" font-weight="700" fill="#162e46">All configurations</text>
+<text x="28" y="154" font-size="16" font-weight="400" fill="#162e46">Traffic</text>
+<text x="148" y="154" font-size="16" font-weight="400" fill="#162e46">Pooled</text>
+<rect x="290" y="140" width="222.000" height="15" rx="2" fill="#dbe4ee"/>
+<rect x="290" y="140" width="204.026" height="15" rx="2" fill="#00786f"/>
+<text x="522" y="154" font-size="16" font-weight="700" fill="#00786f">91.90%</text>
+<rect x="635" y="140" width="222.000" height="15" rx="2" fill="#dbe4ee"/>
+<rect x="635" y="140" width="41.413" height="15" rx="2" fill="#5956a7"/>
+<text x="867" y="154" font-size="16" font-weight="700" fill="#5956a7">18.65%</text>
+<text x="28" y="197" font-size="16" font-weight="400" fill="#162e46">Traffic</text>
+<text x="148" y="197" font-size="16" font-weight="400" fill="#162e46">Per cell</text>
+<rect x="290" y="183" width="222.000" height="15" rx="2" fill="#dbe4ee"/>
+<rect x="290" y="183" width="168.331" height="15" rx="2" fill="#00786f"/>
+<text x="522" y="197" font-size="16" font-weight="700" fill="#00786f">75.82%</text>
+<rect x="635" y="183" width="222.000" height="15" rx="2" fill="#dbe4ee"/>
+<rect x="635" y="183" width="126.550" height="15" rx="2" fill="#5956a7"/>
+<text x="867" y="197" font-size="16" font-weight="700" fill="#5956a7">57.00%</text>
+<text x="28" y="240" font-size="16" font-weight="400" fill="#162e46">Equal</text>
+<text x="148" y="240" font-size="16" font-weight="400" fill="#162e46">Pooled</text>
+<rect x="290" y="226" width="222.000" height="15" rx="2" fill="#dbe4ee"/>
+<rect x="290" y="226" width="27.388" height="15" rx="2" fill="#00786f"/>
+<text x="522" y="240" font-size="16" font-weight="700" fill="#00786f">12.34%</text>
+<rect x="635" y="226" width="222.000" height="15" rx="2" fill="#dbe4ee"/>
+<rect x="635" y="226" width="41.413" height="15" rx="2" fill="#5956a7"/>
+<text x="867" y="240" font-size="16" font-weight="700" fill="#5956a7">18.65%</text>
+<text x="28" y="283" font-size="16" font-weight="400" fill="#162e46">Equal</text>
+<text x="148" y="283" font-size="16" font-weight="400" fill="#162e46">Per cell</text>
+<rect x="290" y="269" width="222.000" height="15" rx="2" fill="#dbe4ee"/>
+<rect x="290" y="269" width="2.069" height="15" rx="2" fill="#00786f"/>
+<text x="522" y="283" font-size="16" font-weight="700" fill="#00786f">0.93%</text>
+<rect x="635" y="269" width="222.000" height="15" rx="2" fill="#dbe4ee"/>
+<rect x="635" y="269" width="112.371" height="15" rx="2" fill="#5956a7"/>
+<text x="867" y="283" font-size="16" font-weight="700" fill="#5956a7">50.62%</text>
+<text x="28" y="329" font-size="15" font-weight="400" fill="#445d73">Rare case     5% mismatch in a 1% traffic slice, 0.5% elsewhere.       All cells     1% mismatch each.</text>
+</g>
+</svg>

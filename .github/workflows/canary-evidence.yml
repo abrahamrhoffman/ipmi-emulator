@@ -1,0 +1,28 @@
+name: Canary evidence
+on:
+  push:
+    branches: ['research/canary-evidence']
+    paths: ['research/canary-evidence/**', '.github/workflows/canary-evidence.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Check the existing launcher with local fixtures
+        run: python3 -B tests/launcher_smoke.py
+      - name: Run replays, exact calculations and contract tests
+        working-directory: research/canary-evidence
+        run: |
+          make check
+          make demo
+          make tables
+          git diff --exit-code -- results
