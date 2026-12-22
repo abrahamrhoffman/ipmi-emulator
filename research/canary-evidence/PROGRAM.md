@@ -42,14 +42,14 @@ Test interruption at every batch boundary, duplicate delivery, late telemetry fr
 
 ## Replay contract for the current prototype
 
-Run `./gate local RELEASE EPOCH` or `./gate combined RELEASE EPOCH` with newline-terminated ASCII rows on standard input, including this exact header.
+Run `./gate local RELEASE EPOCH ROSTER.csv` or `./gate combined RELEASE EPOCH ROSTER.csv` with newline-terminated ASCII rows on standard input, including this exact header.
 
 ```csv
 release,epoch,cell,session,reference,observed
 trial,1,0,s001,1,1
 ```
 
-Only a complete panel can decide. Fields are unquoted, with no spaces. Release and session are 1–64 characters from ASCII letters, digits, underscore and hyphen. Epoch is a canonical positive unsigned integer. Cells run from 0 through 7. Labels are binary. One globally distinct session contributes one comparison. Exact redelivery within a panel is idempotent. A conflicting result invalidates the panel. Inputs are bounded at 256 bytes per record before LF and 16 times the panel size in total data rows.
+Prepare the trusted roster separately before collecting candidate evidence. It uses the same header with one row per planned session, reference equal to observed, and no duplicates. The gate requires each incoming ID, cell and reference label to match this roster. Only a complete panel can decide. Fields are unquoted, with no spaces. Release and session are 1–64 characters from ASCII letters, digits, underscore and hyphen. Epoch is a canonical positive unsigned integer. Cells run from 0 through 7. Labels are binary. One globally distinct session contributes one comparison. Exact redelivery within a panel is idempotent. A conflicting result invalidates the panel. Inputs are bounded at 256 bytes per record before LF and 16 times the panel size in total data rows.
 
 | Mode | Required sessions per cell | Maximum differences per cell | Maximum overall |
 |---|---:|---:|---:|
@@ -58,4 +58,4 @@ Only a complete panel can decide. Fields are unquoted, with no spaces. Release a
 
 Exit 0 means PROMOTE, 1 means ROLLBACK and 2 means HOLD. The `pooled` field is a comparison. Missing coverage, excess unique cases, malformed inputs, conflicting reuse and stale identity with respect to the supplied arguments cause HOLD. Save a partial stream externally and replay it alongside the remaining rows after a pause, with only one header.
 
-The prototype trusts its caller to select the expected epoch, release, policy and case roster. It cannot authenticate a producer, establish wall-clock freshness, detect substituted IDs with valid counts or prove statistical independence. A production observer would need a trusted roster and deadline, an append-only decision record and a single durable commit per stage. Fail closed on process errors or invalid output. Never translate this research CLI directly into a live release action.
+The prototype trusts its caller to select the expected epoch, release, policy and case roster. It cannot authenticate a producer, establish wall-clock freshness, detect substitution of the entire trusted roster or prove statistical independence. A production observer would need a trusted roster and deadline, an append-only decision record and a single durable commit per stage. Fail closed on process errors or invalid output. Never translate this research CLI directly into a live release action.

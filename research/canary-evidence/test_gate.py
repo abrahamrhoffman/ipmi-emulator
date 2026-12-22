@@ -1,5 +1,7 @@
 """Black-box checks of the compiled C++ replay and gate binaries."""
 import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from random import Random
 from subprocess import run
 import unittest
@@ -15,8 +17,15 @@ def fixture(n, counts):
 
 
 class GateTests(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+        for mode, n in (("local", 229), ("combined", 323)):
+            (self.folder / mode).write_text(HEADER+"".join(fixture(n, [0]*8)))
+
     def gate(self, lines, rc=0, mode="local", header=HEADER):
-        proc = run([HERE / "gate", mode, "x", "42"], text=True,
+        proc = run([HERE / "gate", mode, "x", "42", self.folder / mode], text=True,
                    input=header+"".join(lines), capture_output=True)
         self.assertEqual(proc.returncode, rc, proc.stdout)
         record = json.loads(proc.stdout)
@@ -74,6 +83,23 @@ class GateTests(unittest.TestCase):
             self.assertEqual(labels.count(["1", "0"]), n//2)
             self.assertEqual(labels.count(["0", "1"]), n//2)
             self.assertEqual(expected[mode]["candidate"]["mismatches"], [0]*7+[n])
+
+    def test_quota_preserving_substitution(self):
+        rows = fixture(229, [0]*8)
+        for edit, reason in (("x,42,0,replacement,0,0", "unplanned_session"),
+                             ("x,42,0,k0_0,1,1", "changed_cell_or_reference")):
+            self.assertEqual(self.gate([edit+"\n"]+rows[1:], 2)["reason"], reason)
+        rows[0], rows[229] = "x,42,1,k0_0,0,0\n", "x,42,0,k1_0,0,0\n"
+        self.assertEqual(self.gate(rows, 2)["reason"], "changed_cell_or_reference")
+
+    def test_invalid_roster(self):
+        path = self.folder / "local"
+        rows = fixture(229, [0]*8)
+        path.unlink()
+        self.assertEqual(self.gate(rows, 2)["reason"], "missing_roster")
+        for bad in (rows[1:], rows+rows[:1], fixture(229, [1]*8), rows+[rows[0].replace("k0_0", "extra")]):
+            path.write_text(HEADER+"".join(bad))
+            self.assertIn("reason", self.gate(rows, 2))
 
     def test_cli_misuse(self):
         for command in ([HERE / "probe", "other"], [HERE / "gate"]):

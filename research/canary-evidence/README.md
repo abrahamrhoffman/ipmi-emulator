@@ -46,12 +46,15 @@ make tables
 
 `demo` builds the binaries, runs both policies on separate fixtures and checks each expected decision. `check` recomputes the statistical tables, exercises invalid evidence and compares the compiled replay with [the saved record](results/replay.json). `tables` regenerates the four CSVs and the chart.
 
-For a single replay, run each command separately. The second returns **1** for the intended veto.
+For a single replay, run each command separately. The last returns **1** for the intended veto.
 
 ```sh
+./probe control combined > roster.csv
 ./probe candidate combined > candidate.csv
-./gate combined toy 1 < candidate.csv
+./gate combined toy 1 roster.csv < candidate.csv
 ```
+
+**Why a roster matters.** A missing case can be replaced by a different one without changing the counts. The initial implementation accepted that substitution. The gate now checks each session, cell and expected label against a separate control panel. [Regression tests](test_gate.py) also swap two cells while preserving both quotas. Neither check can establish independence.
 
 ## Decision and next test
 
